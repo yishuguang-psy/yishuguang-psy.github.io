@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一束光心理 · 学员注册与权限管理后台</title>
+<style>
+:root{
+  --bg:#f4f6fb; --card:#fff; --text:#1e293b; --muted:#64748b;
+  --primary:#4f46e5; --primary-soft:#eef2ff; --teal:#0f766e; --teal-soft:#f0fdfa;
+  --amber:#d97706; --amber-soft:#fffbeb; --danger:#dc2626; --danger-soft:#fef2f2;
+  --border:#e2e8f0; --shadow:0 4px 16px rgba(15,23,42,.06); --radius:14px;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.55;}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#eef2ff 0%,#f0fdfa 100%);}
+.login-card{width:100%;max-width:390px;background:#fff;border-radius:18px;padding:28px 24px;box-shadow:0 18px 44px rgba(15,23,42,.12);border:1px solid var(--border);}
+.login-card h1{margin:0 0 6px;font-size:20px;text-align:center;color:#1e1b4b;}
+.login-card p{margin:0 0 18px;font-size:13px;color:var(--muted);text-align:center;}
+.login-card input{width:100%;padding:11px 13px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:16px;outline:none;margin-bottom:12px;}
+.login-card input:focus{border-color:var(--primary);}
+.btn{border:1px solid var(--border);background:#fff;color:var(--text);padding:8px 14px;border-radius:9px;font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s;}
+.btn:hover{background:#f8fafc;}
+.btn-primary{background:var(--primary);color:#fff;border-color:var(--primary);}
+.btn-primary:hover{background:#4338ca;}
+.btn-teal{background:var(--teal-soft);color:var(--teal);border-color:#99f6e4;}
+.btn-indigo{background:var(--primary-soft);color:var(--primary);border-color:#c7d2fe;}
+.btn-amber{background:var(--amber-soft);color:var(--amber);border-color:#fde68a;}
+.btn-danger{background:var(--danger-soft);color:var(--danger);border-color:#fecaca;}
+.btn-sm{padding:4px 9px;font-size:12px;border-radius:7px;}
+.err{display:none;background:var(--danger-soft);border:1px solid #fecaca;color:var(--danger);padding:8px 11px;border-radius:8px;font-size:13px;margin-bottom:12px;}
+.err.show{display:block;}
+
+.app{display:none;}
+.topbar{background:linear-gradient(135deg,#1e1b4b 0%,#4f46e5 100%);color:#fff;padding:14px 20px;position:sticky;top:0;z-index:40;}
+.topbar-inner{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;}
+.topbar h1{margin:0;font-size:18px;}
+.topbar-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.topbar .btn{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.28);color:#fff;}
+.topbar .btn:hover{background:rgba(255,255,255,.24);}
+
+.container{max-width:1240px;margin:18px auto 50px;padding:0 16px;}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px;}
+.kpi{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);}
+.kpi .label{font-size:12.5px;color:var(--muted);}
+.kpi .val{font-size:26px;font-weight:800;margin-top:2px;color:#0f172a;}
+.kpi.k-l4 .val{color:var(--primary);} .kpi.k-l3 .val{color:var(--teal);} .kpi.k-both .val{color:var(--amber);}
+
+.toolbar{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow);display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;}
+.toolbar input,.toolbar select{padding:8px 11px;border:1px solid var(--border);border-radius:9px;font-size:13.5px;background:#fff;outline:none;}
+.toolbar input{flex:1;min-width:190px;}
+
+.table-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:960px;}
+th,td{padding:11px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:middle;}
+th{background:#f8fafc;font-weight:700;color:#334155;white-space:nowrap;}
+tr:hover td{background:#fafbff;}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;}
+.badge.l4{background:var(--primary-soft);color:var(--primary);}
+.badge.l3{background:var(--teal-soft);color:var(--teal);}
+.badge.both{background:var(--amber-soft);color:var(--amber);}
+.stat-mini{font-size:12px;color:var(--muted);white-space:nowrap;}
+.stat-mini strong{color:#0f172a;}
+.op-btns{display:flex;gap:5px;flex-wrap:nowrap;}
+.empty{text-align:center;padding:40px 20px;color:var(--muted);}
+.toast{position:fixed;bottom:22px;right:22px;background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;z-index:99;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="loginView">
+  <div class="login-card">
+    <h1>🔐 一束光 · 学员管理后台</h1>
+    <p>请输入管理员密码进入（密码由云端服务端加密核验）</p>
+    <div class="err" id="loginErr"></div>
+    <form id="loginForm">
+      <input type="password" id="passInput" placeholder="请输入管理员密码" autocomplete="current-password" required>
+      <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;font-size:15px;" id="loginBtn">登录后台</button>
+    </form>
+  </div>
+</div>
+
+<div class="app" id="appView">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <h1>📋 一束光心理 · 学员注册与权限管理后台</h1>
+      <div class="topbar-actions">
+        <button class="btn" onclick="loadUsers()">🔄 刷新数据</button>
+        <button class="btn" onclick="exportCsv()">📥 一键导出 Excel (CSV)</button>
+        <button class="btn" onclick="adminLogout()">退出管理</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">总注册人数</div><div class="val" id="kTotal">0</div></div>
+      <div class="kpi k-l4"><div class="label">仅四级权限</div><div class="val" id="kL4">0</div></div>
+      <div class="kpi k-l3"><div class="label">仅三级权限</div><div class="val" id="kL3">0</div></div>
+      <div class="kpi k-both"><div class="label">三四级双开</div><div class="val" id="kBoth">0</div></div>
+      <div class="kpi"><div class="label">今日活跃人数</div><div class="val" id="kToday">0</div></div>
+    </div>
+
+    <div class="toolbar">
+      <input id="qSearch" type="search" placeholder="搜索学员姓名或手机号…" oninput="renderTable()">
+      <select id="qLevel" onchange="renderTable()">
+        <option value="ALL">全部权限级别</option>
+        <option value="四级">仅四级</option>
+        <option value="三级">仅三级</option>
+        <option value="三四级">三四级双开</option>
+      </select>
+      <span style="font-size:13px;color:var(--muted);">当前显示 <strong id="showCnt">0</strong> 人</span>
+    </div>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>姓名</th>
+            <th>性别</th>
+            <th>年龄</th>
+            <th>手机号码</th>
+            <th>开通权限</th>
+            <th>四级进度（已答/掌握/错题）</th>
+            <th>三级进度（已答/掌握/错题）</th>
+            <th>登录</th>
+            <th>注册 / 最近活跃</th>
+            <th>一键切换权限</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="supabase-config.js"></script>
+<script>
+const PASS_KEY = 'ysg_admin_pass_session_v1';
+let adminPass = sessionStorage.getItem(PASS_KEY) || '';
+let allUsers = [];
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(window._tt); window._tt = setTimeout(()=>t.classList.remove('show'), 2000);
+}
+
+async function callRpc(fnName, payload){
+  const c = window.PSY_SUPABASE_CONFIG || {};
+  const url = (c.url || '').replace(/\/+$/, '');
+  const resp = await fetch(`${url}/rest/v1/rpc/${fnName}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'apikey': c.anonKey },
+    body: JSON.stringify(payload)
+  });
+  const text = await resp.text();
+  let data = null; try { data = JSON.parse(text); } catch(e){}
+  if (!resp.ok) throw new Error((data && data.message) || `请求失败 (${resp.status})`);
+  return data;
+}
+
+function fmtTime(iso){
+  if (!iso) return '-';
+  const d = new Date(iso);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+async function loadUsers(passToTry){
+  const p = passToTry !== undefined ? passToTry : adminPass;
+  const res = await callRpc('admin_list_users', { p_pass: p });
+  if (!res || !res.ok) {
+    throw new Error((res && res.message) || '验证失败');
+  }
+  adminPass = p;
+  sessionStorage.setItem(PASS_KEY, adminPass);
+  allUsers = res.users || [];
+  document.getElementById('loginView').style.display = 'none';
+  document.getElementById('appView').style.display = 'block';
+  updateKpis();
+  renderTable();
+}
+
+function updateKpis(){
+  const todayBj = new Date(Date.now() + 8*3600*1000).toISOString().slice(0,10);
+  document.getElementById('kTotal').textContent = allUsers.length;
+  document.getElementById('kL4').textContent = allUsers.filter(u => u.target_level === '四级').length;
+  document.getElementById('kL3').textContent = allUsers.filter(u => u.target_level === '三级').length;
+  document.getElementById('kBoth').textContent = allUsers.filter(u => u.target_level === '三四级').length;
+  document.getElementById('kToday').textContent = allUsers.filter(u => {
+    if (!u.last_login_at) return false;
+    return new Date(new Date(u.last_login_at).getTime() + 8*3600*1000).toISOString().slice(0,10) === todayBj;
+  }).length;
+}
+
+function renderTable(){
+  const kw = document.getElementById('qSearch').value.trim().toLowerCase();
+  const lv = document.getElementById('qLevel').value;
+  const list = allUsers.filter(u => {
+    if (lv !== 'ALL' && u.target_level !== lv) return false;
+    if (kw && !(`${u.name} ${u.phone}`).toLowerCase().includes(kw)) return false;
+    return true;
+  });
+  document.getElementById('showCnt').textContent = list.length;
+  const tb = document.getElementById('tbody');
+  if (!list.length) {
+    tb.innerHTML = `<tr><td colspan="10" class="empty">暂无符合条件的学员记录</td></tr>`;
+    return;
+  }
+  tb.innerHTML = list.map(u => {
+    const bCls = u.target_level === '三四级' ? 'both' : (u.target_level === '三级' ? 'l3' : 'l4');
+    return `<tr>
+      <td><strong>${esc(u.name)}</strong></td>
+      <td>${esc(u.gender || '-')}</td>
+      <td>${esc(u.age)}岁</td>
+      <td style="font-family:monospace;font-weight:600;">${esc(u.phone)}</td>
+      <td><span class="badge ${bCls}">${esc(u.target_level)}</span></td>
+      <td class="stat-mini">已答 <strong>${u.l4_answered_count||0}</strong> / 掌握 ${u.l4_mastered_count||0} / 错 ${u.l4_wrong_count||0}</td>
+      <td class="stat-mini">已答 <strong>${u.l3_answered_count||0}</strong> / 掌握 ${u.l3_mastered_count||0} / 错 ${u.l3_wrong_count||0}</td>
+      <td>${u.login_count||1}次</td>
+      <td class="stat-mini">注册：${fmtTime(u.created_at)}<br>活跃：${fmtTime(u.last_login_at)}</td>
+      <td>
+        <div class="op-btns">
+          <button class="btn btn-amber btn-sm" onclick="setLevel('${esc(u.phone)}','三四级')" ${u.target_level==='三四级'?'disabled':''}>开通三四级</button>
+          <button class="btn btn-indigo btn-sm" onclick="setLevel('${esc(u.phone)}','四级')" ${u.target_level==='四级'?'disabled':''}>仅四级</button>
+          <button class="btn btn-teal btn-sm" onclick="setLevel('${esc(u.phone)}','三级')" ${u.target_level==='三级'?'disabled':''}>仅三级</button>
+          <button class="btn btn-danger btn-sm" onclick="delUser('${esc(u.phone)}','${esc(u.name)}')">删</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function setLevel(phone, level){
+  try {
+    const res = await callRpc('admin_set_level', { p_pass: adminPass, p_phone: phone, p_level: level });
+    if (!res || !res.ok) throw new Error((res && res.message) || '修改失败');
+    showToast(`✅ 已将 ${phone} 权限修改为【${level}】`);
+    await loadUsers();
+  } catch(e) { alert(e.message); }
+}
+
+async function delUser(phone, name){
+  if (!confirm(`确定删除学员「${name} (${phone})」的全部资料和进度吗？此操作不可撤销。`)) return;
+  try {
+    const res = await callRpc('admin_delete_user', { p_pass: adminPass, p_phone: phone });
+    if (!res || !res.ok) throw new Error((res && res.message) || '删除失败');
+    showToast(`🗑️ 已删除 ${name}`);
+    await loadUsers();
+  } catch(e) { alert(e.message); }
+}
+
+function exportCsv(){
+  const headers = ['姓名','性别','年龄','手机号','开通权限','四级已答','四级掌握','四级错题','三级已答','三级掌握','三级错题','登录次数','注册时间','最近活跃'];
+  const rows = allUsers.map(u => [
+    u.name, u.gender||'', u.age, `="${u.phone}"`, u.target_level,
+    u.l4_answered_count||0, u.l4_mastered_count||0, u.l4_wrong_count||0,
+    u.l3_answered_count||0, u.l3_mastered_count||0, u.l3_wrong_count||0,
+    u.login_count||1, fmtTime(u.created_at), fmtTime(u.last_login_at)
+  ]);
+  const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `一束光心理刷题学员名单_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast('📥 已导出 Excel 可打开的 CSV 表格');
+}
+
+function adminLogout(){
+  sessionStorage.removeItem(PASS_KEY);
+  adminPass = '';
+  location.reload();
+}
+
+document.getElementById('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = document.getElementById('loginErr');
+  const btn = document.getElementById('loginBtn');
+  err.classList.remove('show');
+  btn.disabled = true; btn.textContent = '验证中…';
+  try {
+    await loadUsers(document.getElementById('passInput').value.trim());
+  } catch(ex) {
+    err.textContent = ex.message || '密码错误';
+    err.classList.add('show');
+  } finally {
+    btn.disabled = false; btn.textContent = '登录后台';
+  }
+});
+
+if (adminPass) {
+  loadUsers(adminPass).catch(() => { sessionStorage.removeItem(PASS_KEY); adminPass = ''; });
+}
+</script>
+</body>
+</html>
