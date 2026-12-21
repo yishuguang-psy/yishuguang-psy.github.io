@@ -211,7 +211,7 @@ body {
   <div class="topbar-inner">
     <div class="brand">
       <h1>🎯 四级心理咨询师 · 12-26 冲刺刷题与错题速记神器</h1>
-      <div class="sub">全库 920 题三行秒杀卡 · 离线可用 · localStorage 自动保存进度</div>
+      <div class="sub">全库 920 题三行秒杀卡 · ☁️ 云端自动同步进度与错题本（换手机/电脑自动跟随）</div>
     </div>
     <div class="stats-pills">
       <span class="pill" id="countdownPill">距离 12-26 考试：计算中…</span>
@@ -534,6 +534,7 @@ const MOD_ORDER = [
   '08_情绪调节与压力应对','09_危机干预与常用量表','10_家庭教育与心理科普',
   '11_专业伦理与法律','12_综合案例分析'
 ];
+const CLOUD_LEVEL = 'l4';
 function getStorageKey() { const u = window.PsyAuth && PsyAuth.getUser(); return 'psy4_sprint_20261226_' + (u ? u.phone : 'guest'); }
 
 let state = loadState();
@@ -560,6 +561,7 @@ function loadState() {
 function saveState() {
   try { localStorage.setItem(getStorageKey(), JSON.stringify(state)); } catch(e) {}
   updateStatsUI();
+  if (window.PsyAuth && PsyAuth.getUser()) PsyAuth.pushProgress(CLOUD_LEVEL, state, false);
 }
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -571,9 +573,10 @@ function showToast(msg) {
 
 function init() {
   // Countdown
-  const examDate = new Date('2026-12-26T09:00:00+08:00');
-  const now = new Date();
-  const diffDays = Math.ceil((examDate - now) / (1000 * 60 * 60 * 24));
+  const bjNow = new Date(Date.now() + 8 * 3600 * 1000);
+  const todayUtc = Date.UTC(bjNow.getUTCFullYear(), bjNow.getUTCMonth(), bjNow.getUTCDate());
+  const examUtc = Date.UTC(2026, 11, 26);
+  const diffDays = Math.round((examUtc - todayUtc) / 86400000);
   document.getElementById('countdownPill').textContent =
     diffDays > 0 ? `⏳ 距 12-26 考试还有 ${diffDays} 天` : (diffDays === 0 ? '🔥 今天就是 12-26 考试日，加油！' : '🎯 12-26 冲刺题库');
 
@@ -970,7 +973,16 @@ function resetProgress() {
   showToast('已重置全部刷题记录');
 }
 
-PsyAuth.requireLogin('四级', 'level3.html', '切到三级', function(){ state = loadState(); init(); });
+PsyAuth.requireLogin('四级', 'level3.html', '切到三级', async function(){
+  state = loadState();
+  init();
+  const merged = await PsyAuth.pullProgress(CLOUD_LEVEL, state);
+  state = merged;
+  try { localStorage.setItem(getStorageKey(), JSON.stringify(state)); } catch(e) {}
+  updateStatsUI();
+  render();
+  if (currentTab === 'plan') renderModGrid();
+});
 </script>
 </body>
 </html>
