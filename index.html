@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>心理咨询师 12-26 冲刺刷题系统（三级 & 四级）</title>
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(135deg,#eef2ff 0%,#f0fdfa 100%);color:#1e293b;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .wrap{width:100%;max-width:780px;background:#fff;border-radius:22px;padding:32px 28px;box-shadow:0 16px 40px rgba(15,23,42,.1);border:1px solid #e2e8f0;}
+  .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid #e2e8f0;}
+  h1{margin:0;font-size:22px;color:#1e1b4b;}
+  .user-pill{font-size:13px;background:#f1f5f9;padding:6px 12px;border-radius:999px;color:#334155;}
+  .user-pill button{border:none;background:none;color:#dc2626;font-weight:700;cursor:pointer;margin-left:8px;}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:10px;}
+  .entry{display:block;text-decoration:none;border-radius:16px;padding:24px 22px;color:#fff;transition:transform .15s,box-shadow .15s;}
+  .entry:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(15,23,42,.18);}
+  .entry.l4{background:linear-gradient(135deg,#312e81 0%,#4f46e5 100%);}
+  .entry.l3{background:linear-gradient(135deg,#134e4a 0%,#0f766e 100%);}
+  .entry .badge{display:inline-block;background:rgba(255,255,255,.2);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;margin-bottom:10px;}
+  .entry h2{margin:0 0 8px;font-size:20px;}
+  .entry p{margin:0;font-size:13.5px;opacity:.92;line-height:1.6;}
+  .entry .go{margin-top:16px;display:inline-block;background:#fff;color:#1e293b;padding:7px 14px;border-radius:9px;font-size:13px;font-weight:700;}
+  .foot{margin-top:22px;text-align:center;font-size:12.5px;color:#64748b;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>🎯 心理咨询师 · 12-26 冲刺刷题系统</h1>
+      <div style="font-size:13px;color:#64748b;margin-top:3px;">全题库三行秒杀卡 · 专属错题本 · 高频口诀总表</div>
+    </div>
+    <div class="user-pill" id="portalUser">未登录</div>
+  </div>
+  <div class="cards">
+    <a class="entry l4" href="level4.html">
+      <span class="badge">四级心理咨询师 · 920题</span>
+      <h2>📚 四级冲刺刷题神器</h2>
+      <p>覆盖心理学综合 A/B + 咨询实务 A/B（12大模块），含高频口诀总表、原卷疑误核对、一键错题本。</p>
+      <span class="go">进入四级刷题 →</span>
+    </a>
+    <a class="entry l3" href="level3.html">
+      <span class="badge">三级心理咨询师 · 920题</span>
+      <h2>🔥 三级 5天冲刺刷题神器</h2>
+      <p>覆盖三级综合 A/B + 实务 A/B（13大模块），含 12-21 起 5 天排期、CBT/测量/伦理危机口诀与错题本。</p>
+      <span class="go">进入三级刷题 →</span>
+    </a>
+  </div>
+  <div class="foot">💡 每个人的已掌握进度与错题本独立保存在自己设备浏览器中，支持导出/导入备份，互不干扰。</div>
+</div>
+<script src="supabase-config.js"></script>
+<script src="auth.js"></script>
+<script>
+  function renderPortal(u){
+    document.getElementById('portalUser').innerHTML =
+      `👤 <strong>${u.name}</strong>（${PsyAuth.maskPhone(u.phone)} · ${u.age}岁）<button onclick="PsyAuth.logout()">退出</button>`;
+  }
+  const cur = PsyAuth.getUser();
+  if (cur) renderPortal(cur);
+  else PsyAuth.showAuthModal('四级', renderPortal);
+</script>
+</body>
+</html>
