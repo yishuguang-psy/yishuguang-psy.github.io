@@ -287,7 +287,7 @@ function getStorageKey() {
 
 let state = { wrong:{}, mastered:{}, attempts:{}, lastAt:{} };
 let currentTab = 'quiz', singleMode = false, page = 1, singleIdx = 0, shuffledOrder = null, allExpanded = false;
-let sessionPicked = {}, sessionSubmitted = {};
+let sessionPicked = {}, sessionSubmitted = {}, sessionPinned = {};
 const PAGE_SIZE = 20;
 
 function loadState() {
@@ -340,7 +340,7 @@ function init() {
 
   document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   ['fMod','fPaper','fType','fStatus'].forEach(id => {
-    document.getElementById(id).addEventListener('change', () => { page=1; singleIdx=0; shuffledOrder=null; render(); });
+    document.getElementById(id).addEventListener('change', () => { page=1; singleIdx=0; shuffledOrder=null; sessionPinned={}; render(); });
   });
   document.getElementById('fSearch').addEventListener('input', () => { page=1; singleIdx=0; render(); });
   document.getElementById('cheatSearch').addEventListener('input', filterCheat);
@@ -349,7 +349,7 @@ function init() {
     currentTab = 'quiz';
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'quiz'));
     document.getElementById('wrongBanner').style.display = 'none';
-    page = 1; singleIdx = 0; shuffledOrder = null;
+    page = 1; singleIdx = 0; shuffledOrder = null; sessionPinned = {};
     render();
     showToast('📌 已定位到未答题，接续上次继续刷！');
   });
@@ -433,7 +433,7 @@ function getFiltered(useShuffle = true) {
     if (mod !== 'ALL' && q.module !== mod) return false;
     if (paper !== 'ALL' && q.paper !== paper) return false;
     if (type !== 'ALL' && q.type !== type) return false;
-    if (status === 'UNANSWERED' && isAnswered(q.id)) return false;
+    if (status === 'UNANSWERED' && isAnswered(q.id) && !sessionPinned[q.id]) return false;
     if (status === 'ANSWERED' && !isAnswered(q.id)) return false;
     if (status === 'WRONG' && !state.wrong[q.id]) return false;
     if (status === 'MASTERED' && !state.mastered[q.id]) return false;
@@ -607,6 +607,7 @@ function checkAnswer(qid) {
   const picked = Array.from(sessionPicked[qid] || []).sort().join('');
   const expected = q.type === '判断题' ? q.answer : (q.answer || '').split('').sort().join('');
   sessionSubmitted[qid] = true;
+  sessionPinned[qid] = true;
 
   // Always record brush count & sync to cloud!
   state.attempts[qid] = getAttemptCount(qid) + 1;
@@ -630,12 +631,14 @@ function checkAnswer(qid) {
 function toggleReveal(qid) { const el = document.getElementById('rev-' + qid); if (el) el.classList.toggle('show'); }
 
 function toggleWrong(qid) {
+  sessionPinned[qid] = true;
   if (state.wrong[qid]) { delete state.wrong[qid]; showToast('已移出错题本'); }
   else { state.wrong[qid] = Date.now(); delete state.mastered[qid]; if (!state.attempts[qid]) state.attempts[qid] = 1; showToast('🔴 已加入错题本'); }
   saveState(); render();
 }
 
 function toggleMastered(qid) {
+  sessionPinned[qid] = true;
   if (state.mastered[qid]) { delete state.mastered[qid]; }
   else { state.mastered[qid] = Date.now(); delete state.wrong[qid]; if (!state.attempts[qid]) state.attempts[qid] = 1; showToast('✅ 已标为掌握！'); }
   saveState(); render();
