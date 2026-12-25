@@ -28,11 +28,32 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
 .nav-wrap { background:#fff; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:50; box-shadow:0 2px 10px rgba(15,23,42,.06); }
 .nav-tabs { max-width:1120px; margin:0 auto; display:flex; gap:6px; padding:8px 14px; overflow-x:auto; align-items:center; }
 .sticky-wrong-strip {
-  display:none; max-width:1120px; margin:0 auto; padding:7px 14px; border-top:1px solid #fecaca;
+  display:none; max-width:1120px; margin:0 auto; padding:8px 14px; border-top:1px solid #fecaca;
   background:linear-gradient(135deg,#fef2f2 0%,#fff7ed 100%);
   align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:13px; color:#991b1b;
 }
 .sticky-wrong-strip.show { display:flex; }
+.subj-pills { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.subj-pill {
+  border:1.5px solid #fca5a5; background:#fff; color:#991b1b; padding:4px 10px;
+  border-radius:999px; font-size:12.5px; font-weight:700; cursor:pointer; transition:.15s;
+}
+.subj-pill:hover { background:#fef2f2; }
+.subj-pill.active { background:#dc2626; color:#fff; border-color:#dc2626; box-shadow:0 1px 4px rgba(220,38,38,.25); }
+.subj-pill.theory { border-color:#93c5fd; color:#1d4ed8; }
+.subj-pill.theory:hover { background:#eff6ff; }
+.subj-pill.theory.active { background:#2563eb; color:#fff; border-color:#2563eb; box-shadow:0 1px 4px rgba(37,99,235,.25); }
+.subj-pill.practice { border-color:#5eead4; color:#0f766e; }
+.subj-pill.practice:hover { background:#f0fdfa; }
+.subj-pill.practice.active { background:#0d9488; color:#fff; border-color:#0d9488; box-shadow:0 1px 4px rgba(13,148,136,.25); }
+.subj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:12px; margin:14px 0 4px; }
+.subj-card { background:#f8fafc; border:1.5px solid var(--border); border-radius:12px; padding:14px 16px; }
+.subj-card.theory { border-color:#bfdbfe; background:#eff6ff; }
+.subj-card.practice { border-color:#99f6e4; background:#f0fdfa; }
+.subj-card-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px; font-weight:700; font-size:15px; }
+.subj-card-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.tag.subj-t { background:#dbeafe; color:#1d4ed8; }
+.tag.subj-p { background:#ccfbf1; color:#0f766e; }
 .tab-btn { border:none; background:transparent; padding:9px 15px; border-radius:10px; font-size:14px; font-weight:600; color:var(--muted); cursor:pointer; white-space:nowrap; }
 .tab-btn:hover { background:var(--bg); color:var(--text); }
 .tab-btn.active { background:var(--primary-soft); color:var(--primary); }
@@ -134,15 +155,24 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
 
 <div class="nav-wrap">
   <div class="nav-tabs">
-    <button class="tab-btn active" data-tab="quiz">📚 模块刷题</button>
+    <button class="tab-btn active" data-tab="quiz">📚 全部题库</button>
+    <button class="tab-btn" data-tab="theory">📖 理论刷题 (<span id="theoryTodoCnt">剩500</span>)</button>
+    <button class="tab-btn" data-tab="practice">💼 实务刷题 (<span id="practiceTodoCnt">剩420</span>)</button>
     <button class="tab-btn" data-tab="wrong">🔴 专属错题本 (<span id="wrongTabCnt">0</span>)</button>
-    <button class="tab-btn" data-tab="cheat">⚡ 高频母题与口诀总表</button>
+    <button class="tab-btn" data-tab="cheat">⚡ 口诀总表</button>
     <button class="tab-btn" data-tab="plan">📊 模块进度</button>
   </div>
   <div class="sticky-wrong-strip" id="stickyWrongStrip">
-    <span id="stickyWrongText">🔥 错题滚动清零：答对1次自动移出</span>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <div class="subj-pills" id="stickyWrongSubjPills">
+        <button type="button" class="subj-pill active" data-wsubj="ALL" onclick="setWrongSubject('ALL')">🔴 全部错题 (<span id="wCntAll">0</span>)</button>
+        <button type="button" class="subj-pill theory" data-wsubj="THEORY" onclick="setWrongSubject('THEORY')">📖 理论错题 (<span id="wCntTheory">0</span>)</button>
+        <button type="button" class="subj-pill practice" data-wsubj="PRACTICE" onclick="setWrongSubject('PRACTICE')">💼 实务错题 (<span id="wCntPractice">0</span>)</button>
+      </div>
+      <span id="stickyWrongText">🔥 错题滚动清零：答对1次自动移出</span>
+    </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      <button class="btn btn-primary btn-sm" onclick="goContinueUnanswered()">⬅ 返回继续刷未答题</button>
+      <button class="btn btn-primary btn-sm" id="btnStickyBackUnans" onclick="goContinueUnanswered()">⬅ 返回继续刷未答题</button>
       <button class="btn btn-danger btn-sm on" onclick="startNextWrongRound()">🔄 开启下一轮错题清零</button>
     </div>
   </div>
@@ -154,7 +184,9 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
       <div class="filter-row">
         <select id="fMod"><option value="ALL">全部 12 个模块（920题）</option></select>
         <select id="fPaper">
-          <option value="ALL">全部 4 套试卷</option>
+          <option value="ALL">全部 4 套试卷（920题）</option>
+          <option value="THEORY">📖 全部理论（综合A+B · 500题 · 上午考）</option>
+          <option value="PRACTICE">💼 全部实务（实务A+B · 420题 · 下午考）</option>
           <option value="综合A">心理学综合 A</option>
           <option value="综合B">心理学综合 B</option>
           <option value="实务A">咨询实务 A</option>
@@ -178,7 +210,7 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
         <input id="fSearch" type="search" placeholder="搜索题干 / 人名 / 量表 / 伦理关键词…">
       </div>
       <div class="mode-bar">
-        <div>当前筛选：<strong id="filteredCnt">0</strong> 题 <span id="wrongBanner" style="display:none;color:var(--danger);font-weight:700;margin-left:8px;">（正在专注刷错题本）</span></div>
+        <div>当前筛选：<strong id="filteredCnt">0</strong> 题 <span id="subjectBanner" style="display:none;font-weight:700;margin-left:6px;"></span><span id="wrongBanner" style="display:none;color:var(--danger);font-weight:700;margin-left:8px;">（正在专注刷错题本）</span></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button class="btn btn-primary btn-sm" id="btnContinue">▶ 接着未答继续刷</button>
           <label style="cursor:pointer;user-select:none;"><input type="checkbox" id="chkAutoWrong" checked> 答错自动加错题本</label>
@@ -190,10 +222,6 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
       <div class="progress-bar-outer"><div class="progress-bar-inner" id="totalProgBar" style="width:0%"></div></div>
       <div class="wrong-round-bar" id="wrongRoundBar">
         <div id="wrongRoundText">🔥 错题滚动清零模式：答对 1 次自动移出错题本，答错继续留到下一轮！</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button class="btn btn-primary btn-sm" onclick="goContinueUnanswered()">⬅ 返回继续刷未答题</button>
-          <button class="btn btn-danger btn-sm on" id="btnNextWrongRound" onclick="startNextWrongRound()">🔄 开启下一轮错题清零</button>
-        </div>
       </div>
     </div>
     <div id="questionArea"></div>
@@ -358,6 +386,7 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
           <button class="btn btn-danger btn-sm" onclick="resetProgress()">🗑️ 重置全部记录</button>
         </div>
       </div>
+      <div class="subj-grid" id="subjGrid"></div>
       <div class="mod-grid" id="modGrid"></div>
     </div>
   </div>
@@ -437,17 +466,23 @@ function init() {
       if (id === 'fStatus') {
         const v = document.getElementById('fStatus').value;
         if (currentTab === 'wrong' && v !== 'WRONG') {
-          currentTab = 'quiz';
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'quiz'));
+          const p = document.getElementById('fPaper').value;
+          currentTab = p === 'THEORY' ? 'theory' : (p === 'PRACTICE' ? 'practice' : 'quiz');
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === currentTab));
           document.getElementById('wrongBanner').style.display = 'none';
         }
+      }
+      if (id === 'fPaper' && currentTab !== 'wrong') {
+        const p = document.getElementById('fPaper').value;
+        currentTab = p === 'THEORY' ? 'theory' : (p === 'PRACTICE' ? 'practice' : 'quiz');
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === currentTab));
       }
       page=1; singleIdx=0; shuffledOrder=null; sessionPinned={}; wrongPinned={}; wrongClearedInRound={}; render();
     });
   });
   document.getElementById('fSearch').addEventListener('input', () => { page=1; singleIdx=0; render(); });
   document.getElementById('cheatSearch').addEventListener('input', filterCheat);
-  document.getElementById('btnContinue').addEventListener('click', goContinueUnanswered);
+  document.getElementById('btnContinue').addEventListener('click', () => goContinueUnanswered());
   document.getElementById('btnViewMode').addEventListener('click', () => {
     singleMode = !singleMode;
     document.getElementById('btnViewMode').textContent = singleMode ? '切换：列表刷题模式' : '切换：单题沉浸模式';
@@ -466,7 +501,7 @@ function init() {
   });
   document.addEventListener('keydown', e => {
     if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) return;
-    if (!singleMode || (currentTab !== 'quiz' && currentTab !== 'wrong')) return;
+    if (!singleMode || !['quiz','theory','practice','wrong'].includes(currentTab)) return;
     const list = getFiltered(true);
     if (!list.length) return;
     const q = list[singleIdx];
@@ -478,45 +513,112 @@ function init() {
   render();
 }
 
-function goContinueUnanswered() {
-  currentTab = 'quiz';
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'quiz'));
+function getSubject(q) {
+  return (q.paper || '').includes('实务') ? 'PRACTICE' : 'THEORY';
+}
+
+function getActiveSubjectScope() {
+  const p = document.getElementById('fPaper').value;
+  if (p === 'THEORY' || p.includes('综合')) return 'THEORY';
+  if (p === 'PRACTICE' || p.includes('实务')) return 'PRACTICE';
+  return 'ALL';
+}
+
+function goContinueUnanswered(subjOverride) {
+  let targetSubj = (subjOverride === 'THEORY' || subjOverride === 'PRACTICE' || subjOverride === 'ALL')
+    ? subjOverride
+    : getActiveSubjectScope();
+  const remInScope = QUESTIONS.filter(q => !isAnswered(q.id) && (targetSubj === 'ALL' || getSubject(q) === targetSubj)).length;
+  const remAll = QUESTIONS.filter(q => !isAnswered(q.id)).length;
+  if (remInScope === 0 && remAll > 0) targetSubj = 'ALL';
+
+  currentTab = targetSubj === 'THEORY' ? 'theory' : (targetSubj === 'PRACTICE' ? 'practice' : 'quiz');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === currentTab));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-quiz').classList.add('active');
   document.getElementById('wrongBanner').style.display = 'none';
+  document.getElementById('fPaper').value = targetSubj;
   document.getElementById('fStatus').value = 'UNANSWERED';
   page = 1; singleIdx = 0; shuffledOrder = null;
   sessionPinned = {}; wrongPinned = {}; wrongClearedInRound = {};
   sessionPicked = {}; sessionSubmitted = {};
-  const remUnans = QUESTIONS.filter(q => !isAnswered(q.id)).length;
-  if (remUnans > 0 && getFiltered(false).length === 0) {
+  if (remAll > 0 && getFiltered(false).length === 0) {
     document.getElementById('fMod').value = 'ALL';
-    document.getElementById('fPaper').value = 'ALL';
     document.getElementById('fType').value = 'ALL';
     document.getElementById('fSearch').value = '';
   }
   render();
-  if (remUnans === 0) showToast('🎉 太棒了！全部题目都已刷完！');
-  else showToast(`📌 已回到未答题（还剩 ${remUnans} 题），接续上次继续刷！`);
+  const finalRem = QUESTIONS.filter(q => !isAnswered(q.id) && (targetSubj === 'ALL' || getSubject(q) === targetSubj)).length;
+  const scopeLabel = targetSubj === 'THEORY' ? '【理论】' : (targetSubj === 'PRACTICE' ? '【实务】' : '');
+  if (remAll === 0) showToast('🎉 太棒了！全部题目都已刷完！');
+  else showToast(`📌 已回到${scopeLabel}未答题（还剩 ${finalRem} 题），接续上次继续刷！`);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openWrongBook(subj = 'ALL') {
+  currentTab = 'wrong';
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'wrong'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-quiz').classList.add('active');
+  document.getElementById('wrongBanner').style.display = 'inline';
+  document.getElementById('fStatus').value = 'WRONG';
+  document.getElementById('fPaper').value = subj;
+  document.getElementById('fMod').value = 'ALL';
+  document.getElementById('fType').value = 'ALL';
+  document.getElementById('fSearch').value = '';
+  wrongPinned = {}; wrongClearedInRound = {}; sessionPinned = {};
+  sessionPicked = {}; sessionSubmitted = {};
+  wrongRoundNum = 1;
+  page = 1; singleIdx = 0; shuffledOrder = null;
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setWrongSubject(subj) {
+  document.getElementById('fPaper').value = subj;
+  document.getElementById('fMod').value = 'ALL';
+  document.getElementById('fType').value = 'ALL';
+  document.getElementById('fSearch').value = '';
+  page = 1; singleIdx = 0; shuffledOrder = null;
+  wrongPinned = {}; wrongClearedInRound = {};
+  sessionPicked = {}; sessionSubmitted = {};
+  wrongRoundNum = 1;
+  render();
+  const label = subj === 'THEORY' ? '📖 理论错题（综合A+B · 明天上午考）' : (subj === 'PRACTICE' ? '💼 实务错题（实务A+B · 明天下午考）' : '🔴 全部错题');
+  showToast(`已切换：${label}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function switchTab(tab) {
+  if (tab === 'wrong') {
+    openWrongBook('ALL');
+    return;
+  }
   currentTab = tab;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  if (tab === 'quiz' || tab === 'wrong') {
+  if (tab === 'quiz' || tab === 'theory' || tab === 'practice') {
     document.getElementById('panel-quiz').classList.add('active');
-    document.getElementById('wrongBanner').style.display = tab === 'wrong' ? 'inline' : 'none';
+    document.getElementById('wrongBanner').style.display = 'none';
     wrongPinned = {}; wrongClearedInRound = {}; sessionPinned = {};
-    if (tab === 'wrong') {
-      document.getElementById('fStatus').value = 'WRONG';
-      // Reset session picks/submissions so Round 2+ wrong-book starts fresh with hidden answers
-      sessionPicked = {}; sessionSubmitted = {};
-      wrongRoundNum = 1;
-    } else if (document.getElementById('fStatus').value === 'WRONG') {
+    if (document.getElementById('fStatus').value === 'WRONG') {
       document.getElementById('fStatus').value = 'ALL';
       sessionPicked = {}; sessionSubmitted = {};
+    }
+    if (tab === 'theory') {
+      document.getElementById('fPaper').value = 'THEORY';
+      document.getElementById('fMod').value = 'ALL';
+      document.getElementById('fType').value = 'ALL';
+      document.getElementById('fSearch').value = '';
+      showToast('📖 已切到【理论刷题】（综合A+B 共500题 · 明天上午考）');
+    } else if (tab === 'practice') {
+      document.getElementById('fPaper').value = 'PRACTICE';
+      document.getElementById('fMod').value = 'ALL';
+      document.getElementById('fType').value = 'ALL';
+      document.getElementById('fSearch').value = '';
+      showToast('💼 已切到【实务刷题】（实务A+B 共420题 · 明天下午考）');
+    } else {
+      document.getElementById('fPaper').value = 'ALL';
     }
     page = 1; singleIdx = 0; shuffledOrder = null;
     render();
@@ -530,12 +632,14 @@ function switchTab(tab) {
 }
 
 function jumpToMod(mod) {
+  switchTab('quiz');
   document.getElementById('fMod').value = mod;
   document.getElementById('fPaper').value = 'ALL';
   document.getElementById('fType').value = 'ALL';
   document.getElementById('fStatus').value = 'ALL';
   document.getElementById('fSearch').value = '';
-  switchTab('quiz');
+  page = 1; singleIdx = 0; shuffledOrder = null;
+  render();
 }
 
 function isAnswered(qid) {
@@ -557,7 +661,9 @@ function getFiltered(useShuffle = true) {
 
   let list = QUESTIONS.filter(q => {
     if (mod !== 'ALL' && q.module !== mod) return false;
-    if (paper !== 'ALL' && q.paper !== paper) return false;
+    if (paper === 'THEORY' && getSubject(q) !== 'THEORY') return false;
+    if (paper === 'PRACTICE' && getSubject(q) !== 'PRACTICE') return false;
+    if (paper !== 'ALL' && paper !== 'THEORY' && paper !== 'PRACTICE' && q.paper !== paper) return false;
     if (type !== 'ALL' && q.type !== type) return false;
     if (status === 'UNANSWERED' && isAnswered(q.id) && !sessionPinned[q.id]) return false;
     if (status === 'ANSWERED' && !isAnswered(q.id)) return false;
@@ -586,11 +692,17 @@ function updateStatsUI() {
   const uCnt = total - aCnt;
   const mCnt = Object.keys(state.mastered).length;
   const wCnt = Object.keys(state.wrong).length;
+  const tTodo = QUESTIONS.filter(q => getSubject(q) === 'THEORY' && !isAnswered(q.id)).length;
+  const pTodo = QUESTIONS.filter(q => getSubject(q) === 'PRACTICE' && !isAnswered(q.id)).length;
   document.getElementById('answeredPill').textContent = `✏️ 已答 ${aCnt}`;
   document.getElementById('unansweredPill').textContent = `📌 未答 ${uCnt}`;
   document.getElementById('masteredPill').textContent = `✅ 已掌握 ${mCnt}`;
   document.getElementById('wrongPill').textContent = `🔴 错题 ${wCnt}`;
   document.getElementById('wrongTabCnt').textContent = wCnt;
+  const tEl = document.getElementById('theoryTodoCnt');
+  const pEl = document.getElementById('practiceTodoCnt');
+  if (tEl) tEl.textContent = tTodo > 0 ? `剩${tTodo}` : '已刷完';
+  if (pEl) pEl.textContent = pTodo > 0 ? `剩${pTodo}` : '已刷完';
   document.getElementById('totalProgBar').style.width = `${(aCnt / total * 100).toFixed(1)}%`;
 }
 
@@ -598,6 +710,17 @@ function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt
 
 function isWrongMode() {
   return currentTab === 'wrong' || document.getElementById('fStatus').value === 'WRONG';
+}
+
+function getWrongCounts() {
+  let all = 0, theory = 0, practice = 0;
+  QUESTIONS.forEach(q => {
+    if (!state.wrong[q.id]) return;
+    all += 1;
+    if (getSubject(q) === 'THEORY') theory += 1;
+    else practice += 1;
+  });
+  return { all, theory, practice };
 }
 
 function startNextWrongRound() {
@@ -610,9 +733,12 @@ function startNextWrongRound() {
   singleIdx = 0;
   wrongRoundNum += 1;
   render();
-  const rem = Object.keys(state.wrong).length;
-  if (rem === 0) showToast('🎉 太棒了！所有错题已全部清零！');
-  else showToast(`🔄 已开启第 ${wrongRoundNum} 轮错题清零，剩余 ${rem} 题！`);
+  const wc = getWrongCounts();
+  const scope = getActiveSubjectScope();
+  const rem = scope === 'THEORY' ? wc.theory : (scope === 'PRACTICE' ? wc.practice : wc.all);
+  const scopeName = scope === 'THEORY' ? '理论错题' : (scope === 'PRACTICE' ? '实务错题' : '全部错题');
+  if (rem === 0) showToast(`🎉 太棒了！${scopeName}已全部清零！`);
+  else showToast(`🔄 已开启第 ${wrongRoundNum} 轮${scopeName}清零，剩余 ${rem} 题！`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -622,15 +748,57 @@ function updateWrongRoundBar() {
   const active = isWrongMode();
   if (bar) bar.classList.toggle('show', active);
   if (strip) strip.classList.toggle('show', active);
+
+  // Update subject banner & continue button label
+  const scope = getActiveSubjectScope();
+  const sb = document.getElementById('subjectBanner');
+  if (sb) {
+    if (!active && scope === 'THEORY') {
+      sb.style.display = 'inline'; sb.style.color = '#1d4ed8';
+      sb.textContent = '（📖 理论科目 · 综合A+B · 明天上午考）';
+    } else if (!active && scope === 'PRACTICE') {
+      sb.style.display = 'inline'; sb.style.color = '#0f766e';
+      sb.textContent = '（💼 实务科目 · 实务A+B · 明天下午考）';
+    } else {
+      sb.style.display = 'none';
+    }
+  }
+  const btnCont = document.getElementById('btnContinue');
+  if (btnCont) {
+    btnCont.textContent = scope === 'THEORY' ? '▶ 接着理论未答继续刷' : (scope === 'PRACTICE' ? '▶ 接着实务未答继续刷' : '▶ 接着未答继续刷');
+  }
+
   if (!active) return;
+
+  const wc = getWrongCounts();
+  const elAll = document.getElementById('wCntAll');
+  const elTh = document.getElementById('wCntTheory');
+  const elPr = document.getElementById('wCntPractice');
+  if (elAll) elAll.textContent = wc.all;
+  if (elTh) elTh.textContent = wc.theory;
+  if (elPr) elPr.textContent = wc.practice;
+
+  const curPaper = document.getElementById('fPaper').value;
+  const activeWSubj = (curPaper === 'THEORY' || curPaper === 'PRACTICE') ? curPaper : (curPaper === 'ALL' ? 'ALL' : scope);
+  document.querySelectorAll('#stickyWrongSubjPills .subj-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.wsubj === activeWSubj);
+  });
+
+  const backBtn = document.getElementById('btnStickyBackUnans');
+  if (backBtn) {
+    backBtn.textContent = scope === 'THEORY' ? '⬅ 返回刷理论未答' : (scope === 'PRACTICE' ? '⬅ 返回刷实务未答' : '⬅ 返回继续刷未答题');
+  }
+
   const cleared = Object.keys(wrongClearedInRound).length;
-  const rem = Object.keys(state.wrong).length;
+  const rem = scope === 'THEORY' ? wc.theory : (scope === 'PRACTICE' ? wc.practice : wc.all);
+  const scopeLabel = scope === 'THEORY' ? '理论错题' : (scope === 'PRACTICE' ? '实务错题' : '全部错题');
   const txtHtml =
     rem === 0
-      ? `🎉 <strong>本轮已消灭 ${cleared} 题，全部错题已清零！</strong>（点击右侧按钮确认刷新）`
-      : `🔥 <strong>错题滚动清零（第 ${wrongRoundNum} 轮）</strong>：本轮已消灭 <strong style="color:#16a34a">${cleared}</strong> 题 ｜ 剩余错题 <strong>${rem}</strong> 题`;
-  if (bar) document.getElementById('wrongRoundText').innerHTML = txtHtml + (rem > 0 ? '（答对1次自动移出，答错留待下轮）' : '');
+      ? `🎉 <strong>本轮已消灭 ${cleared} 题，${scopeLabel}已清零！</strong>`
+      : `🔥 <strong>第 ${wrongRoundNum} 轮</strong>：已消灭 <strong style="color:#16a34a">${cleared}</strong> ｜ 剩${scopeLabel} <strong>${rem}</strong> 题`;
   if (strip) document.getElementById('stickyWrongText').innerHTML = txtHtml;
+  if (bar) document.getElementById('wrongRoundText').innerHTML =
+    `💡 <strong>错题滚动清零</strong>：答对 1 次自动移出并记入已掌握，答错留待下轮！考前建议：今晚先点上方「📖 理论错题（上午考）」清零，明天中午再刷「💼 实务错题（下午考）」。`;
 }
 
 function render() {
@@ -641,18 +809,38 @@ function render() {
   const pager = document.getElementById('pagerArea');
 
   if (!list.length) {
-    const totalWrong = Object.keys(state.wrong).length;
-    const remUnans = QUESTIONS.filter(q => !isAnswered(q.id)).length;
-    const msg = isWrongMode()
-      ? (totalWrong === 0
-          ? '🎉 恭喜！专属错题本已全部清零（剩余 0 题）！明天 12-26 考场稳稳拿捏，一次考过！'
-          : `当前筛选条件下没有错题（全库还有 ${totalWrong} 道错题，可切回「全部模块」或清空关键词继续清零）。`)
-      : '🎉 当前筛选条件下没有题目！可切换状态或模块继续刷题。';
-    const extraBtns = isWrongMode()
-      ? `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
-        (remUnans > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered()">⬅ 返回继续刷未答题（剩 ${remUnans} 题）</button>` : '') +
-        `<button class="btn" onclick="switchTab('quiz')">📚 回到全部题库</button></div>`
-      : '';
+    const wc = getWrongCounts();
+    const scope = getActiveSubjectScope();
+    const remUnansAll = QUESTIONS.filter(q => !isAnswered(q.id)).length;
+    const remUnansScope = QUESTIONS.filter(q => !isAnswered(q.id) && (scope === 'ALL' || getSubject(q) === scope)).length;
+    let msg = '🎉 当前筛选条件下没有题目！可切换状态或模块继续刷题。';
+    let extraBtns = '';
+    if (isWrongMode()) {
+      if (scope === 'THEORY' && wc.theory === 0) {
+        msg = '🎉 太棒了！<strong>理论错题已全部清零</strong>（剩余 0 题）！明天上午理论考试稳稳拿捏！';
+        extraBtns = `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
+          (wc.practice > 0 ? `<button class="btn btn-danger on" onclick="setWrongSubject('PRACTICE')">💼 去看实务错题（剩 ${wc.practice} 题）</button>` : '') +
+          (remUnansScope > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('THEORY')">⬅ 返回刷理论未答（剩 ${remUnansScope} 题）</button>` : (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('ALL')">⬅ 返回继续刷未答题（剩 ${remUnansAll} 题）</button>` : '')) +
+          `<button class="btn" onclick="switchTab('quiz')">📚 回到全部题库</button></div>`;
+      } else if (scope === 'PRACTICE' && wc.practice === 0) {
+        msg = '🎉 太棒了！<strong>实务错题已全部清零</strong>（剩余 0 题）！明天下午实务考试稳稳拿捏！';
+        extraBtns = `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
+          (wc.theory > 0 ? `<button class="btn btn-danger on" onclick="setWrongSubject('THEORY')">📖 去看理论错题（剩 ${wc.theory} 题）</button>` : '') +
+          (remUnansScope > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('PRACTICE')">⬅ 返回刷实务未答（剩 ${remUnansScope} 题）</button>` : (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('ALL')">⬅ 返回继续刷未答题（剩 ${remUnansAll} 题）</button>` : '')) +
+          `<button class="btn" onclick="switchTab('quiz')">📚 回到全部题库</button></div>`;
+      } else if (wc.all === 0) {
+        msg = '🎉 恭喜！专属错题本已全部清零（剩余 0 题）！明天 12-26 考场稳稳拿捏，一次考过！';
+        extraBtns = `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
+          (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('ALL')">⬅ 返回继续刷未答题（剩 ${remUnansAll} 题）</button>` : '') +
+          `<button class="btn" onclick="switchTab('quiz')">📚 回到全部题库</button></div>`;
+      } else {
+        msg = `当前筛选条件下没有错题（全库还有 ${wc.all} 道错题：理论 ${wc.theory} 道 / 实务 ${wc.practice} 道）。`;
+        extraBtns = `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
+          `<button class="btn btn-danger on" onclick="setWrongSubject('ALL')">🔴 查看全部错题（${wc.all} 题）</button>` +
+          (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered()">⬅ 返回继续刷未答题</button>` : '') +
+          `</div>`;
+      }
+    }
     area.innerHTML = `<div class="empty-state">${msg}${extraBtns}</div>`;
     pager.innerHTML = '';
     return;
@@ -671,8 +859,10 @@ function render() {
 
   area.innerHTML = slice.map((q, i) => renderCard(q, singleMode ? singleIdx + 1 : (page - 1) * PAGE_SIZE + i + 1)).join('');
 
+  const scope = getActiveSubjectScope();
+  const backLabel = scope === 'THEORY' ? '⬅ 返回刷理论未答' : (scope === 'PRACTICE' ? '⬅ 返回刷实务未答' : '⬅ 返回继续刷未答题');
   const nextRoundBtnHtml = isWrongMode()
-    ? `<button class="btn btn-primary" onclick="goContinueUnanswered()">⬅ 返回继续刷未答题</button><button class="btn btn-danger on" onclick="startNextWrongRound()">🔄 开启下一轮错题清零</button>` : '';
+    ? `<button class="btn btn-primary" onclick="goContinueUnanswered()">${backLabel}</button><button class="btn btn-danger on" onclick="startNextWrongRound()">🔄 开启下一轮错题清零</button>` : '';
   if (singleMode) {
     pager.innerHTML = `
       <button class="btn" ${singleIdx === 0 ? 'disabled' : ''} onclick="singleIdx--;render();window.scrollTo(0,0);">⬅ 上一题</button>
@@ -724,10 +914,15 @@ function renderCard(q, idxNum) {
   const warnTag = q.suspect_error ? `<span class="tag warn">⚠️ 原答案疑有误</span>` : (q.missing_in_original ? `<span class="tag warn">📌 原卷漏标已补</span>` : '');
   const suspectBanner = q.suspect_error ? `<div class="suspect-box">⚠️ 原答案疑有误，请核对：${esc(q.suspect_note)}</div>` : '';
 
+  const subjTag = getSubject(q) === 'THEORY'
+    ? `<span class="tag subj-t">理论</span>`
+    : `<span class="tag subj-p">实务</span>`;
+
   return `<div class="q-card ${isWrong ? 'is-wrong' : ''} ${isMastered ? 'is-mastered' : ''}">
     <div class="q-head">
       <div class="tags">
         <span class="tag">#${idxNum}</span>
+        ${subjTag}
         <span class="tag">${q.paper}-${String(q.num).padStart(3,'0')}</span>
         <span class="tag mod">${q.module.replace('_',' ')}</span>
         <span class="tag type">${q.type}</span>
@@ -806,7 +1001,11 @@ function checkAnswer(qid) {
       wrongPinned[qid] = true;
       wrongClearedInRound[qid] = true;
       saveState(true);
-      showToast(`🎉 答对了！已自动移出错题本（下轮不再出现，剩 ${Object.keys(state.wrong).length} 题）`);
+      const wcNow = getWrongCounts();
+      const scNow = getActiveSubjectScope();
+      const remNow = scNow === 'THEORY' ? wcNow.theory : (scNow === 'PRACTICE' ? wcNow.practice : wcNow.all);
+      const scLbl = scNow === 'THEORY' ? '理论错题' : (scNow === 'PRACTICE' ? '实务错题' : '错题');
+      showToast(`🎉 答对了！已自动移出错题本（下轮不再出现，${scLbl}剩 ${remNow} 题）`);
     } else {
       saveState();
       showToast(`✅ 答对了！（本题已答完 ${state.attempts[qid]} 遍）`);
@@ -866,6 +1065,39 @@ function toggleMastered(qid) {
 }
 
 function renderModGrid() {
+  const subjMeta = [
+    { key: 'THEORY', cls: 'theory', title: '📖 理论科目（心理学综合 A+B）', sub: '明天上午考' },
+    { key: 'PRACTICE', cls: 'practice', title: '💼 实务科目（咨询实务 A+B）', sub: '明天下午考' }
+  ];
+  const sg = document.getElementById('subjGrid');
+  if (sg) {
+    sg.innerHTML = subjMeta.map(s => {
+      const qs = QUESTIONS.filter(q => getSubject(q) === s.key);
+      const ac = qs.filter(q => isAnswered(q.id)).length;
+      const uc = qs.length - ac;
+      const mc = qs.filter(q => state.mastered[q.id]).length;
+      const wc = qs.filter(q => state.wrong[q.id]).length;
+      const pct = Math.round(ac / qs.length * 100);
+      return `<div class="subj-card ${s.cls}">
+        <div class="subj-card-head">
+          <span>${s.title}</span>
+          <span class="tag ${s.key === 'THEORY' ? 'subj-t' : 'subj-p'}">${s.sub}</span>
+        </div>
+        <div class="m-nums">
+          <span>已答 <strong>${ac}/${qs.length}</strong> (${pct}%)</span>
+          <span>未答 <strong>${uc}</strong></span>
+          <span style="color:var(--success)">掌握 ${mc}</span>
+          <span style="color:var(--danger)">错题 <strong>${wc}</strong></span>
+        </div>
+        <div class="progress-bar-outer" style="margin-top:8px;height:7px;"><div class="progress-bar-inner" style="width:${pct}%"></div></div>
+        <div class="subj-card-actions">
+          <button class="btn btn-primary btn-sm" onclick="goContinueUnanswered('${s.key}')">▶ 刷${s.key === 'THEORY' ? '理论' : '实务'}未答 (${uc})</button>
+          <button class="btn btn-danger btn-sm on" onclick="openWrongBook('${s.key}')">🔴 刷${s.key === 'THEORY' ? '理论' : '实务'}错题 (${wc})</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
   document.getElementById('modGrid').innerHTML = MOD_ORDER.map(m => {
     const qs = QUESTIONS.filter(q => q.module === m);
     const ac = qs.filter(q => isAnswered(q.id)).length;
