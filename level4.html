@@ -56,7 +56,14 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
 .tag.mod { background:var(--primary-soft); color:var(--primary); }
 .tag.type { background:#e0f2fe; color:#0369a1; }
 .tag.done-cnt { background:#dcfce7; color:#15803d; border:1px solid #86efac; }
+.tag.cleared-cnt { background:#16a34a; color:#fff; }
 .tag.todo-cnt { background:#f8fafc; color:#94a3b8; border:1px dashed #cbd5e1; }
+.wrong-round-bar {
+  display:none; margin-top:10px; padding:10px 14px; border-radius:11px;
+  background:linear-gradient(135deg,#fef2f2 0%,#fff7ed 100%); border:1.5px solid #fecaca;
+  align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:13.5px; color:#991b1b;
+}
+.wrong-round-bar.show { display:flex; }
 .tag.warn { background:var(--warn-soft); color:#b45309; border:1px solid #fde68a; }
 .q-stem { font-size:16px; font-weight:600; margin:8px 0 12px; color:#0f172a; }
 .case-box { background:#f8fafc; border-left:4px solid var(--primary); border-radius:8px; padding:12px 14px; margin-bottom:12px; font-size:13.5px; color:#334155; white-space:pre-wrap; }
@@ -168,6 +175,10 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
         </div>
       </div>
       <div class="progress-bar-outer"><div class="progress-bar-inner" id="totalProgBar" style="width:0%"></div></div>
+      <div class="wrong-round-bar" id="wrongRoundBar">
+        <div id="wrongRoundText">🔥 错题滚动清零模式：答对 1 次自动移出错题本，答错继续留到下一轮！</div>
+        <button class="btn btn-danger btn-sm on" id="btnNextWrongRound" onclick="startNextWrongRound()">🔄 开启下一轮错题清零</button>
+      </div>
     </div>
     <div id="questionArea"></div>
     <div class="pager" id="pagerArea"></div>
@@ -352,7 +363,8 @@ function getStorageKey() {
 
 let state = { wrong:{}, mastered:{}, attempts:{}, lastAt:{} };
 let currentTab = 'quiz', singleMode = false, page = 1, singleIdx = 0, shuffledOrder = null, allExpanded = false;
-let sessionPicked = {}, sessionSubmitted = {}, sessionPinned = {};
+let sessionPicked = {}, sessionSubmitted = {}, sessionPinned = {}, wrongPinned = {}, wrongClearedInRound = {};
+let wrongRoundNum = 1;
 const PAGE_SIZE = 20;
 
 function loadState() {
@@ -405,7 +417,7 @@ function init() {
 
   document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   ['fMod','fPaper','fType','fStatus'].forEach(id => {
-    document.getElementById(id).addEventListener('change', () => { page=1; singleIdx=0; shuffledOrder=null; sessionPinned={}; render(); });
+    document.getElementById(id).addEventListener('change', () => { page=1; singleIdx=0; shuffledOrder=null; sessionPinned={}; wrongPinned={}; wrongClearedInRound={}; render(); });
   });
   document.getElementById('fSearch').addEventListener('input', () => { page=1; singleIdx=0; render(); });
   document.getElementById('cheatSearch').addEventListener('input', filterCheat);
@@ -455,8 +467,15 @@ function switchTab(tab) {
   if (tab === 'quiz' || tab === 'wrong') {
     document.getElementById('panel-quiz').classList.add('active');
     document.getElementById('wrongBanner').style.display = tab === 'wrong' ? 'inline' : 'none';
-    if (tab === 'wrong') document.getElementById('fStatus').value = 'WRONG';
-    else if (document.getElementById('fStatus').value === 'WRONG') document.getElementById('fStatus').value = 'ALL';
+    wrongPinned = {}; wrongClearedInRound = {}; sessionPinned = {};
+    if (tab === 'wrong') {
+      document.getElementById('fStatus').value = 'WRONG';
+      // Reset session picks/submissions so Round 2+ wrong-book starts fresh with hidden answers
+      sessionPicked = {}; sessionSubmitted = {};
+      wrongRoundNum = 1;
+    } else if (document.getElementById('fStatus').value === 'WRONG') {
+      document.getElementById('fStatus').value = 'ALL';
+    }
     page = 1; singleIdx = 0; shuffledOrder = null;
     render();
   } else if (tab === 'cheat') {
@@ -500,7 +519,7 @@ function getFiltered(useShuffle = true) {
     if (type !== 'ALL' && q.type !== type) return false;
     if (status === 'UNANSWERED' && isAnswered(q.id) && !sessionPinned[q.id]) return false;
     if (status === 'ANSWERED' && !isAnswered(q.id)) return false;
-    if (status === 'WRONG' && !state.wrong[q.id]) return false;
+    if (status === 'WRONG' && !state.wrong[q.id] && !wrongPinned[q.id]) return false;
     if (status === 'MASTERED' && !state.mastered[q.id]) return false;
     if (status === 'SUSPECT' && !(q.suspect_error || q.missing_in_original)) return false;
     if (kw) {
@@ -535,14 +554,55 @@ function updateStatsUI() {
 
 function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+function isWrongMode() {
+  return currentTab === 'wrong' || document.getElementById('fStatus').value === 'WRONG';
+}
+
+function startNextWrongRound() {
+  wrongPinned = {};
+  wrongClearedInRound = {};
+  sessionPicked = {};
+  sessionSubmitted = {};
+  shuffledOrder = null;
+  page = 1;
+  singleIdx = 0;
+  wrongRoundNum += 1;
+  render();
+  const rem = Object.keys(state.wrong).length;
+  if (rem === 0) showToast('🎉 太棒了！所有错题已全部清零！');
+  else showToast(`🔄 已开启第 ${wrongRoundNum} 轮错题清零，剩余 ${rem} 题！`);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateWrongRoundBar() {
+  const bar = document.getElementById('wrongRoundBar');
+  if (!bar) return;
+  const active = isWrongMode();
+  bar.classList.toggle('show', active);
+  if (!active) return;
+  const cleared = Object.keys(wrongClearedInRound).length;
+  const rem = Object.keys(state.wrong).length;
+  document.getElementById('wrongRoundText').innerHTML =
+    rem === 0
+      ? `🎉 <strong>本轮已消灭 ${cleared} 题，全部错题已清零！</strong>（点击右侧按钮确认刷新）`
+      : `🔥 <strong>错题滚动清零（第 ${wrongRoundNum} 轮）</strong>：本轮已消灭 <strong style="color:#16a34a">${cleared}</strong> 题 ｜ 剩余错题 <strong>${rem}</strong> 题（答对1次自动移出，答错留待下轮）`;
+}
+
 function render() {
   const list = getFiltered(true);
   document.getElementById('filteredCnt').textContent = list.length;
+  updateWrongRoundBar();
   const area = document.getElementById('questionArea');
   const pager = document.getElementById('pagerArea');
 
   if (!list.length) {
-    area.innerHTML = `<div class="empty-state">🎉 当前筛选条件下没有题目！${currentTab === 'wrong' ? '错题本已清空！' : '可切换状态或模块继续刷题。'}</div>`;
+    const totalWrong = Object.keys(state.wrong).length;
+    const msg = isWrongMode()
+      ? (totalWrong === 0
+          ? '🎉 恭喜！专属错题本已全部清零（剩余 0 题）！明天 12-26 考场稳稳拿捏，一次考过！'
+          : `当前筛选条件下没有错题（全库还有 ${totalWrong} 道错题，可切回「全部模块」或清空关键词继续清零）。`)
+      : '🎉 当前筛选条件下没有题目！可切换状态或模块继续刷题。';
+    area.innerHTML = `<div class="empty-state">${msg}</div>`;
     pager.innerHTML = '';
     return;
   }
@@ -603,6 +663,9 @@ function renderCard(q, idxNum) {
   const attTag = attCnt > 0
     ? `<span class="tag done-cnt">📝 已答完 ${attCnt} 遍</span>`
     : `<span class="tag todo-cnt">未作答</span>`;
+  const clearedTag = wrongClearedInRound[q.id]
+    ? `<span class="tag cleared-cnt">🎉 本题已移出错题本（下轮不再出现）</span>`
+    : '';
   const warnTag = q.suspect_error ? `<span class="tag warn">⚠️ 原答案疑有误</span>` : (q.missing_in_original ? `<span class="tag warn">📌 原卷漏标已补</span>` : '');
   const suspectBanner = q.suspect_error ? `<div class="suspect-box">⚠️ 原答案疑有误，请核对：${esc(q.suspect_note)}</div>` : '';
 
@@ -614,6 +677,7 @@ function renderCard(q, idxNum) {
         <span class="tag mod">${q.module.replace('_',' ')}</span>
         <span class="tag type">${q.type}</span>
         ${attTag}
+        ${clearedTag}
         ${warnTag}
       </div>
     </div>
@@ -677,10 +741,29 @@ function checkAnswer(qid) {
   // Always record brush count & sync to cloud!
   state.attempts[qid] = getAttemptCount(qid) + 1;
   state.lastAt[qid] = Date.now();
+  const inWrong = isWrongMode();
 
   if (picked === expected) {
-    saveState();
-    showToast(`✅ 答对了！（本题已答完 ${state.attempts[qid]} 遍）`);
+    if (inWrong && state.wrong[qid]) {
+      // 答对 1 次直接移出错题本 + 记入已掌握 + 当下保留在页面看完秒杀卡，下轮彻底消失！
+      delete state.wrong[qid];
+      state.mastered[qid] = Date.now();
+      wrongPinned[qid] = true;
+      wrongClearedInRound[qid] = true;
+      saveState(true);
+      showToast(`🎉 答对了！已自动移出错题本（下轮不再出现，剩 ${Object.keys(state.wrong).length} 题）`);
+    } else {
+      saveState();
+      showToast(`✅ 答对了！（本题已答完 ${state.attempts[qid]} 遍）`);
+    }
+  } else if (inWrong) {
+    // 错题本里仍答错：继续留在错题本进入下一轮
+    state.wrong[qid] = Date.now();
+    delete state.mastered[qid];
+    delete wrongClearedInRound[qid];
+    wrongPinned[qid] = true;
+    saveState(true);
+    showToast(`❌ 本题仍错，继续留在错题本进入下一轮！（已答完 ${state.attempts[qid]} 遍）`);
   } else if (document.getElementById('chkAutoWrong').checked) {
     state.wrong[qid] = Date.now();
     delete state.mastered[qid];
@@ -697,16 +780,34 @@ function toggleReveal(qid) { const el = document.getElementById('rev-' + qid); i
 
 function toggleWrong(qid) {
   sessionPinned[qid] = true;
-  if (state.wrong[qid]) { delete state.wrong[qid]; showToast('已移出错题本'); }
-  else { state.wrong[qid] = Date.now(); delete state.mastered[qid]; if (!state.attempts[qid]) state.attempts[qid] = 1; showToast('🔴 已加入错题本'); }
-  saveState(); render();
+  if (state.wrong[qid]) {
+    delete state.wrong[qid];
+    if (isWrongMode()) { wrongPinned[qid] = true; wrongClearedInRound[qid] = true; }
+    showToast('已移出错题本');
+  } else {
+    state.wrong[qid] = Date.now();
+    delete state.mastered[qid];
+    delete wrongClearedInRound[qid];
+    if (!state.attempts[qid]) state.attempts[qid] = 1;
+    showToast('🔴 已加入错题本');
+  }
+  saveState(true); render();
 }
 
 function toggleMastered(qid) {
   sessionPinned[qid] = true;
-  if (state.mastered[qid]) { delete state.mastered[qid]; }
-  else { state.mastered[qid] = Date.now(); delete state.wrong[qid]; if (!state.attempts[qid]) state.attempts[qid] = 1; showToast('✅ 已标为掌握！'); }
-  saveState(); render();
+  if (state.mastered[qid]) {
+    delete state.mastered[qid];
+  } else {
+    state.mastered[qid] = Date.now();
+    if (state.wrong[qid]) {
+      delete state.wrong[qid];
+      if (isWrongMode()) { wrongPinned[qid] = true; wrongClearedInRound[qid] = true; }
+    }
+    if (!state.attempts[qid]) state.attempts[qid] = 1;
+    showToast('✅ 已标为掌握！');
+  }
+  saveState(true); render();
 }
 
 function renderModGrid() {
