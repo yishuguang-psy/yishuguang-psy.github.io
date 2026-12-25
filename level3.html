@@ -15,7 +15,7 @@
 }
 * { box-sizing: border-box; }
 body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); line-height:1.65; }
-.topbar { position:sticky; top:0; z-index:50; background:linear-gradient(135deg,#134e4a 0%,#0f766e 60%,#14b8a6 100%); color:#fff; padding:13px 18px; box-shadow:0 4px 16px rgba(15,23,42,.18); }
+.topbar { background:linear-gradient(135deg,#134e4a 0%,#0f766e 60%,#14b8a6 100%); color:#fff; padding:13px 18px; }
 .topbar-inner { max-width:1120px; margin:0 auto; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
 .brand h1 { margin:0; font-size:18px; font-weight:700; }
 .brand .sub { font-size:12px; opacity:.9; margin-top:2px; }
@@ -23,10 +23,16 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
 .pill { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.24); padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; }
 .pill.blue { background:rgba(56,189,248,.26); border-color:rgba(186,230,253,.45); }
 .pill.amber { background:rgba(251,191,36,.24); border-color:rgba(253,230,138,.45); }
-.pill.red { background:rgba(239,68,68,.28); border-color:rgba(254,202,202,.45); }
+.pill.red { background:rgba(239,68,68,.28); border-color:rgba(254,202,202,.45); cursor:pointer; }
 .pill.green { background:rgba(34,197,94,.26); border-color:rgba(187,247,208,.45); }
-.nav-wrap { background:#fff; border-bottom:1px solid var(--border); position:sticky; top:66px; z-index:40; }
-.nav-tabs { max-width:1120px; margin:0 auto; display:flex; gap:6px; padding:8px 16px; overflow-x:auto; }
+.nav-wrap { background:#fff; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:50; box-shadow:0 2px 10px rgba(15,23,42,.06); }
+.nav-tabs { max-width:1120px; margin:0 auto; display:flex; gap:6px; padding:8px 14px; overflow-x:auto; align-items:center; }
+.sticky-wrong-strip {
+  display:none; max-width:1120px; margin:0 auto; padding:7px 14px; border-top:1px solid #fecaca;
+  background:linear-gradient(135deg,#fef2f2 0%,#fff7ed 100%);
+  align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:13px; color:#991b1b;
+}
+.sticky-wrong-strip.show { display:flex; }
 .tab-btn { border:none; background:transparent; padding:9px 15px; border-radius:10px; font-size:14px; font-weight:600; color:var(--muted); cursor:pointer; white-space:nowrap; }
 .tab-btn:hover { background:var(--bg); color:var(--text); }
 .tab-btn.active { background:var(--primary-soft); color:var(--primary); }
@@ -106,7 +112,7 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
 .empty-state { text-align:center; padding:48px 20px; color:var(--muted); background:#fff; border-radius:var(--radius); border:1px dashed var(--border); }
 .toast { position:fixed; bottom:22px; right:22px; background:#1e293b; color:#fff; padding:10px 16px; border-radius:10px; font-size:13.5px; opacity:0; pointer-events:none; transition:.25s; z-index:99; }
 .toast.show { opacity:1; }
-@media (max-width:640px) { .topbar { padding:10px 12px; } .nav-wrap { top:96px; } .q-card { padding:14px; } .cheat-body { padding:14px; } }
+@media (max-width:640px) { .topbar { padding:10px 12px; } .q-card { padding:14px; } .cheat-body { padding:14px; } }
 </style>
 </head>
 <body>
@@ -121,7 +127,7 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
       <span class="pill blue" id="answeredPill">✏️ 已答 0</span>
       <span class="pill amber" id="unansweredPill">📌 未答 920</span>
       <span class="pill green" id="masteredPill">✅ 已掌握 0</span>
-      <span class="pill red" id="wrongPill">🔴 错题 0</span>
+      <span class="pill red" id="wrongPill" onclick="switchTab('wrong')" title="点击进入专属错题本">🔴 错题 0</span>
     </div>
   </div>
 </div>
@@ -132,6 +138,10 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
     <button class="tab-btn" data-tab="wrong">🔴 专属错题本 (<span id="wrongTabCnt">0</span>)</button>
     <button class="tab-btn" data-tab="cheat">⚡ 高频母题与口诀总表</button>
     <button class="tab-btn" data-tab="plan">📊 模块进度</button>
+  </div>
+  <div class="sticky-wrong-strip" id="stickyWrongStrip">
+    <span id="stickyWrongText">🔥 错题滚动清零：答对1次自动移出</span>
+    <button class="btn btn-danger btn-sm on" onclick="startNextWrongRound()">🔄 开启下一轮错题清零</button>
   </div>
 </div>
 
@@ -511,16 +521,19 @@ function startNextWrongRound() {
 
 function updateWrongRoundBar() {
   const bar = document.getElementById('wrongRoundBar');
-  if (!bar) return;
+  const strip = document.getElementById('stickyWrongStrip');
   const active = isWrongMode();
-  bar.classList.toggle('show', active);
+  if (bar) bar.classList.toggle('show', active);
+  if (strip) strip.classList.toggle('show', active);
   if (!active) return;
   const cleared = Object.keys(wrongClearedInRound).length;
   const rem = Object.keys(state.wrong).length;
-  document.getElementById('wrongRoundText').innerHTML =
+  const txtHtml =
     rem === 0
       ? `🎉 <strong>本轮已消灭 ${cleared} 题，全部错题已清零！</strong>（点击右侧按钮确认刷新）`
-      : `🔥 <strong>错题滚动清零（第 ${wrongRoundNum} 轮）</strong>：本轮已消灭 <strong style="color:#16a34a">${cleared}</strong> 题 ｜ 剩余错题 <strong>${rem}</strong> 题（答对1次自动移出，答错留待下轮）`;
+      : `🔥 <strong>错题滚动清零（第 ${wrongRoundNum} 轮）</strong>：本轮已消灭 <strong style="color:#16a34a">${cleared}</strong> 题 ｜ 剩余错题 <strong>${rem}</strong> 题`;
+  if (bar) document.getElementById('wrongRoundText').innerHTML = txtHtml + (rem > 0 ? '（答对1次自动移出，答错留待下轮）' : '');
+  if (strip) document.getElementById('stickyWrongText').innerHTML = txtHtml;
 }
 
 function render() {
@@ -555,17 +568,21 @@ function render() {
 
   area.innerHTML = slice.map((q, i) => renderCard(q, singleMode ? singleIdx + 1 : (page - 1) * PAGE_SIZE + i + 1)).join('');
 
+  const nextRoundBtnHtml = isWrongMode()
+    ? `<button class="btn btn-danger on" onclick="startNextWrongRound()">🔄 开启下一轮错题清零</button>` : '';
   if (singleMode) {
     pager.innerHTML = `
       <button class="btn" ${singleIdx === 0 ? 'disabled' : ''} onclick="singleIdx--;render();window.scrollTo(0,0);">⬅ 上一题</button>
       <span>第 <strong>${singleIdx + 1}</strong> / ${list.length} 题（空格展开解析）</span>
-      <button class="btn btn-primary" ${singleIdx >= list.length - 1 ? 'disabled' : ''} onclick="singleIdx++;render();window.scrollTo(0,0);">下一题 ➡</button>`;
+      <button class="btn btn-primary" ${singleIdx >= list.length - 1 ? 'disabled' : ''} onclick="singleIdx++;render();window.scrollTo(0,0);">下一题 ➡</button>
+      ${nextRoundBtnHtml}`;
   } else {
     const tp = Math.ceil(list.length / PAGE_SIZE);
     pager.innerHTML = `
       <button class="btn" ${page <= 1 ? 'disabled' : ''} onclick="page--;render();window.scrollTo(0,0);">⬅ 上一页</button>
       <span>第 <strong>${page}</strong> / ${tp} 页</span>
-      <button class="btn btn-primary" ${page >= tp ? 'disabled' : ''} onclick="page++;render();window.scrollTo(0,0);">下一页 ➡</button>`;
+      <button class="btn btn-primary" ${page >= tp ? 'disabled' : ''} onclick="page++;render();window.scrollTo(0,0);">下一页 ➡</button>
+      ${nextRoundBtnHtml}`;
   }
 }
 
