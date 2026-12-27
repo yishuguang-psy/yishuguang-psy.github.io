@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>一束光教育 · 心理咨询师 12-26 冲刺刷题系统</title>
+<title>一束光教育 · 心理咨询师日常备考刷题系统</title>
 <style>
   *{box-sizing:border-box;}
   body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(135deg,#eef2ff 0%,#f0fdfa 100%);color:#1e293b;display:flex;align-items:center;justify-content:center;padding:20px;}
@@ -29,8 +29,8 @@
 <div class="wrap">
   <div class="top">
     <div>
-      <h1>🎯 一束光 · 心理咨询师冲刺刷题系统</h1>
-      <div style="font-size:13px;color:#64748b;margin-top:3px;">全题库三行秒杀卡 · 云端同步已答遍数与错题本 · 高频口诀总表</div>
+      <h1>🎯 一束光 · 心理咨询师日常备考刷题系统</h1>
+      <div style="font-size:13px;color:#64748b;margin-top:3px;">全题库三行秒杀卡 · 多遍循环重刷与错题本云端同步 · 高频口诀总表</div>
     </div>
     <div class="user-pill" id="portalUser">未登录</div>
   </div>
@@ -49,14 +49,14 @@
     document.getElementById('portalCards').innerHTML = `
       <button class="entry l4 ${can4?'':'locked'}" id="btnGo4">
         <span class="badge">${can4 ? '✅ 已开通 · 四级 920题' : '🔒 未开通 · 扫码申请开放'}</span>
-        <h2>📚 四级心理咨询师冲刺</h2>
-        <p>覆盖四级心理学综合 A/B + 咨询实务 A/B（12大模块），三行秒杀卡 + 专属错题本 + 口诀总表。</p>
+        <h2>📚 四级心理咨询师日常备考</h2>
+        <p>覆盖四级心理学综合 A/B + 咨询实务 A/B（12大模块），三行秒杀卡 + 多遍循环刷题 + 专属错题本 + 口诀总表。</p>
         <span class="go">${can4 ? '立即进入四级刷题 →' : '🔒 联系一束光客服开放'}</span>
       </button>
       <button class="entry l3 ${can3?'':'locked'}" id="btnGo3">
         <span class="badge">${can3 ? '✅ 已开通 · 三级 920题' : '🔒 未开通 · 扫码申请开放'}</span>
-        <h2>🔥 三级心理咨询师冲刺</h2>
-        <p>覆盖三级心理学综合 A/B + 咨询实务 A/B（13大模块），CBT/测量/伦理危机全覆盖 + 错题本。</p>
+        <h2>🔥 三级心理咨询师日常备考</h2>
+        <p>覆盖三级心理学综合 A/B + 咨询实务 A/B（13大模块），CBT/测量/伦理危机全覆盖 + 多遍循环刷题 + 错题本。</p>
         <span class="go">${can3 ? '立即进入三级刷题 →' : '🔒 联系一束光客服开放'}</span>
       </button>
     `;

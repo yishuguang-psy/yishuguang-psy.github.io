@@ -121,12 +121,13 @@ tr:hover td{background:#fafbff;}
             <th>性别</th>
             <th>年龄</th>
             <th>手机号码</th>
+            <th>密码</th>
             <th>开通权限</th>
-            <th>四级进度（已答/掌握/错题）</th>
-            <th>三级进度（已答/掌握/错题）</th>
+            <th>四级进度（遍数 / 本遍已答 / 错题）</th>
+            <th>三级进度（遍数 / 本遍已答 / 错题）</th>
             <th>登录</th>
             <th>注册 / 最近活跃</th>
-            <th>一键切换权限</th>
+            <th>管理操作</th>
           </tr>
         </thead>
         <tbody id="tbody"></tbody>
@@ -209,31 +210,48 @@ function renderTable(){
   document.getElementById('showCnt').textContent = list.length;
   const tb = document.getElementById('tbody');
   if (!list.length) {
-    tb.innerHTML = `<tr><td colspan="10" class="empty">暂无符合条件的学员记录</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="11" class="empty">暂无符合条件的学员记录</td></tr>`;
     return;
   }
   tb.innerHTML = list.map(u => {
     const bCls = u.target_level === '三四级' ? 'both' : (u.target_level === '三级' ? 'l3' : 'l4');
+    const pwBadge = u.has_password
+      ? `<span class="badge l3">✅ 已设</span>`
+      : `<span class="badge both">⚠️ 待设</span>`;
     return `<tr>
       <td><strong>${esc(u.name)}</strong></td>
       <td>${esc(u.gender || '-')}</td>
       <td>${esc(u.age)}岁</td>
       <td style="font-family:monospace;font-weight:600;">${esc(u.phone)}</td>
+      <td>${pwBadge}</td>
       <td><span class="badge ${bCls}">${esc(u.target_level)}</span></td>
-      <td class="stat-mini">已答 <strong>${u.l4_answered_count||0}</strong> / 掌握 ${u.l4_mastered_count||0} / 错 ${u.l4_wrong_count||0}</td>
-      <td class="stat-mini">已答 <strong>${u.l3_answered_count||0}</strong> / 掌握 ${u.l3_mastered_count||0} / 错 ${u.l3_wrong_count||0}</td>
+      <td class="stat-mini">已刷 <strong>${u.l4_rounds||0}</strong> 遍 · 第${u.l4_round_num||1}遍答 <strong>${u.l4_answered_count||0}</strong> / 错 ${u.l4_wrong_count||0}</td>
+      <td class="stat-mini">已刷 <strong>${u.l3_rounds||0}</strong> 遍 · 第${u.l3_round_num||1}遍答 <strong>${u.l3_answered_count||0}</strong> / 错 ${u.l3_wrong_count||0}</td>
       <td>${u.login_count||1}次</td>
       <td class="stat-mini">注册：${fmtTime(u.created_at)}<br>活跃：${fmtTime(u.last_login_at)}</td>
       <td>
         <div class="op-btns">
-          <button class="btn btn-amber btn-sm" onclick="setLevel('${esc(u.phone)}','三四级')" ${u.target_level==='三四级'?'disabled':''}>开通三四级</button>
+          <button class="btn btn-amber btn-sm" onclick="setLevel('${esc(u.phone)}','三四级')" ${u.target_level==='三四级'?'disabled':''}>三四级</button>
           <button class="btn btn-indigo btn-sm" onclick="setLevel('${esc(u.phone)}','四级')" ${u.target_level==='四级'?'disabled':''}>仅四级</button>
           <button class="btn btn-teal btn-sm" onclick="setLevel('${esc(u.phone)}','三级')" ${u.target_level==='三级'?'disabled':''}>仅三级</button>
+          <button class="btn btn-sm" onclick="resetPw('${esc(u.phone)}','${esc(u.name)}')">🔑 重置密码</button>
           <button class="btn btn-danger btn-sm" onclick="delUser('${esc(u.phone)}','${esc(u.name)}')">删</button>
         </div>
       </td>
     </tr>`;
   }).join('');
+}
+
+async function resetPw(phone, name){
+  const np = prompt(`为学员「${name} (${phone})」设置新密码（至少 6 位）：`);
+  if (np === null) return;
+  if (np.length < 6) { alert('密码长度至少 6 位'); return; }
+  try {
+    const res = await callRpc('admin_reset_password', { p_pass: adminPass, p_phone: phone, p_new_password: np });
+    if (!res || !res.ok) throw new Error((res && res.message) || '重置失败');
+    showToast(`🔑 已为 ${name} 重置密码`);
+    await loadUsers();
+  } catch(e) { alert(e.message); }
 }
 
 async function setLevel(phone, level){
@@ -256,11 +274,11 @@ async function delUser(phone, name){
 }
 
 function exportCsv(){
-  const headers = ['姓名','性别','年龄','手机号','开通权限','四级已答','四级掌握','四级错题','三级已答','三级掌握','三级错题','登录次数','注册时间','最近活跃'];
+  const headers = ['姓名','性别','年龄','手机号','已设密码','开通权限','四级已刷遍数','四级本遍已答','四级错题','三级已刷遍数','三级本遍已答','三级错题','登录次数','注册时间','最近活跃'];
   const rows = allUsers.map(u => [
-    u.name, u.gender||'', u.age, `="${u.phone}"`, u.target_level,
-    u.l4_answered_count||0, u.l4_mastered_count||0, u.l4_wrong_count||0,
-    u.l3_answered_count||0, u.l3_mastered_count||0, u.l3_wrong_count||0,
+    u.name, u.gender||'', u.age, `="${u.phone}"`, u.has_password ? '是' : '否', u.target_level,
+    u.l4_rounds||0, u.l4_answered_count||0, u.l4_wrong_count||0,
+    u.l3_rounds||0, u.l3_answered_count||0, u.l3_wrong_count||0,
     u.login_count||1, fmtTime(u.created_at), fmtTime(u.last_login_at)
   ]);
   const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');

@@ -46,36 +46,86 @@
     return 'level4.html';
   }
 
-  // Merge local & cloud progress cleanly:
-  // - wrong / mastered resolved by latest timestamp
-  // - attempts takes max count so brush counts never decrease across devices
-  // - lastAt takes latest timestamp
-  function mergeProgress(localSt, cloudSt){
-    const lw = (localSt && localSt.wrong) || {}, lm = (localSt && localSt.mastered) || {};
-    const la = (localSt && localSt.attempts) || {}, lt = (localSt && localSt.lastAt) || {};
-    const cw = (cloudSt && cloudSt.wrong) || {}, cm = (cloudSt && cloudSt.mastered) || {};
-    const ca = (cloudSt && cloudSt.attempts) || {}, ct = (cloudSt && cloudSt.lastAt) || {};
+  function deriveRoundAnswered(st){
+    if (st && st.roundAnswered && typeof st.roundAnswered === 'object') return { ...st.roundAnswered };
+    const ra = {};
+    const srcA = (st && st.attempts) || {}, srcM = (st && st.mastered) || {}, srcW = (st && st.wrong) || {}, srcT = (st && st.lastAt) || {};
+    new Set([...Object.keys(srcA), ...Object.keys(srcM), ...Object.keys(srcW)]).forEach(id => {
+      if (Number(srcA[id] || 0) > 0 || srcM[id] || srcW[id]) {
+        ra[id] = Number(srcT[id] || srcM[id] || srcW[id] || 1);
+      }
+    });
+    return ra;
+  }
 
-    const wrong = {}, mastered = {}, attempts = {}, lastAt = {};
-    const wmIds = new Set([...Object.keys(lw), ...Object.keys(lm), ...Object.keys(cw), ...Object.keys(cm)]);
-    wmIds.forEach(id => {
+  // Merge local & cloud progress cleanly across devices & multiple full rounds:
+  // - If one side has started a newer full round (higher roundNum), that round's roundAnswered/wrong/mastered wins
+  // - Within the same round, union roundAnswered and resolve wrong/mastered by latest timestamp
+  // - Lifetime attempts & lastAt always take max so brush history never decreases
+  function mergeProgress(localSt, cloudSt){
+    const la = (localSt && localSt.attempts) || {}, lt = (localSt && localSt.lastAt) || {};
+    const ca = (cloudSt && cloudSt.attempts) || {}, ct = (cloudSt && cloudSt.lastAt) || {};
+    const attempts = {}, lastAt = {};
+    new Set([...Object.keys(la), ...Object.keys(ca)]).forEach(id => {
+      const cnt = Math.max(Number(la[id] || 0), Number(ca[id] || 0));
+      if (cnt > 0) attempts[id] = cnt;
+    });
+    new Set([...Object.keys(lt), ...Object.keys(ct)]).forEach(id => {
+      const ts = Math.max(Number(lt[id] || 0), Number(ct[id] || 0));
+      if (ts > 0) lastAt[id] = ts;
+    });
+
+    const lRound = Math.max(1, Number((localSt && localSt.roundNum) || 1));
+    const cRound = Math.max(1, Number((cloudSt && cloudSt.roundNum) || 1));
+    const lComp = Math.max(0, Number((localSt && localSt.completedRounds) || 0));
+    const cComp = Math.max(0, Number((cloudSt && cloudSt.completedRounds) || 0));
+
+    if (cRound > lRound) {
+      return {
+        wrong: { ...((cloudSt && cloudSt.wrong) || {}) },
+        mastered: { ...((cloudSt && cloudSt.mastered) || {}) },
+        attempts, lastAt,
+        roundNum: cRound,
+        completedRounds: Math.max(lComp, cComp),
+        roundAnswered: deriveRoundAnswered(cloudSt)
+      };
+    }
+    if (lRound > cRound) {
+      return {
+        wrong: { ...((localSt && localSt.wrong) || {}) },
+        mastered: { ...((localSt && localSt.mastered) || {}) },
+        attempts, lastAt,
+        roundNum: lRound,
+        completedRounds: Math.max(lComp, cComp),
+        roundAnswered: deriveRoundAnswered(localSt)
+      };
+    }
+
+    const lw = (localSt && localSt.wrong) || {}, lm = (localSt && localSt.mastered) || {};
+    const cw = (cloudSt && cloudSt.wrong) || {}, cm = (cloudSt && cloudSt.mastered) || {};
+    const wrong = {}, mastered = {};
+    new Set([...Object.keys(lw), ...Object.keys(lm), ...Object.keys(cw), ...Object.keys(cm)]).forEach(id => {
       const wTs = Math.max(Number(lw[id] || 0), Number(cw[id] || 0));
       const mTs = Math.max(Number(lm[id] || 0), Number(cm[id] || 0));
       if (wTs === 0 && mTs === 0) return;
       if (mTs >= wTs) mastered[id] = mTs;
       else wrong[id] = wTs;
     });
-    const aIds = new Set([...Object.keys(la), ...Object.keys(ca)]);
-    aIds.forEach(id => {
-      const cnt = Math.max(Number(la[id] || 0), Number(ca[id] || 0));
-      if (cnt > 0) attempts[id] = cnt;
+
+    const lra = deriveRoundAnswered(localSt);
+    const cra = deriveRoundAnswered(cloudSt);
+    const roundAnswered = {};
+    new Set([...Object.keys(lra), ...Object.keys(cra)]).forEach(id => {
+      const ts = Math.max(Number(lra[id] || 0), Number(cra[id] || 0));
+      if (ts > 0) roundAnswered[id] = ts;
     });
-    const tIds = new Set([...Object.keys(lt), ...Object.keys(ct)]);
-    tIds.forEach(id => {
-      const ts = Math.max(Number(lt[id] || 0), Number(ct[id] || 0));
-      if (ts > 0) lastAt[id] = ts;
-    });
-    return { wrong, mastered, attempts, lastAt };
+
+    return {
+      wrong, mastered, attempts, lastAt,
+      roundNum: lRound,
+      completedRounds: Math.max(lComp, cComp),
+      roundAnswered
+    };
   }
 
   let syncTimer = null;
@@ -92,7 +142,7 @@
       const res = await callRpc('get_user_progress', { p_phone: u.phone, p_level: levelKey });
       if (res && res.ok) {
         if (res.user) setUser(res.user);
-        const cloudProg = res.progress || { wrong:{}, mastered:{}, attempts:{}, lastAt:{} };
+        const cloudProg = res.progress || { wrong:{}, mastered:{}, attempts:{}, lastAt:{}, roundNum:1, completedRounds:0, roundAnswered:null };
         const merged = mergeProgress(localState, cloudProg);
         setSyncBadge('☁️ 已云同步');
         if (JSON.stringify(merged) !== JSON.stringify(cloudProg)) {
@@ -120,7 +170,10 @@
             wrong: stateObj.wrong || {},
             mastered: stateObj.mastered || {},
             attempts: stateObj.attempts || {},
-            lastAt: stateObj.lastAt || {}
+            lastAt: stateObj.lastAt || {},
+            roundNum: Math.max(1, Number(stateObj.roundNum || 1)),
+            completedRounds: Math.max(0, Number(stateObj.completedRounds || 0)),
+            roundAnswered: stateObj.roundAnswered || {}
           }
         });
         if (res && res.ok) setSyncBadge('☁️ 已云同步');
@@ -151,6 +204,11 @@
       .auth-field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px;color:#334155;}
       .auth-field input,.auth-field select{width:100%;padding:9px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:15px;outline:none;box-sizing:border-box;background:#fff;}
       .auth-field input:focus,.auth-field select:focus{border-color:#4f46e5;}
+      .pw-wrap{position:relative;display:flex;align-items:center;}
+      .pw-wrap input{padding-right:42px;}
+      .pw-toggle{position:absolute;right:8px;border:none;background:none;cursor:pointer;font-size:16px;color:#64748b;padding:4px;}
+      .auth-info{display:none;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:9px 12px;border-radius:9px;font-size:13px;margin-bottom:12px;line-height:1.5;}
+      .auth-info.show{display:block;}
       .radio-group{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
       .radio-opt{display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px;border:1.5px solid #cbd5e1;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;color:#475569;user-select:none;transition:.15s;}
       .radio-opt input{display:none;}
@@ -199,14 +257,15 @@
       btn.disabled = true; btn.textContent = '正在核验最新权限…';
       err.classList.remove('show');
       try {
-        const res = await callRpc('quick_login_by_phone', { p_phone: user.phone });
-        if (res && res.ok && res.user) {
-          setUser(res.user);
-          if (hasAccess(res.user, wantLevel)) {
+        const res = await callRpc('refresh_user_permission', { p_phone: user.phone });
+        if (res && res.ok && res.target_level) {
+          const updated = { ...user, target_level: res.target_level, has_password: res.has_password };
+          setUser(updated);
+          if (hasAccess(updated, wantLevel)) {
             location.href = wantLevel === '三级' ? 'level3.html' : 'level4.html';
             return;
           }
-          err.textContent = `当前后台权限仍为【${res.user.target_level}】，请联系一束光客服确认已开通后再试。`;
+          err.textContent = `当前后台权限仍为【${updated.target_level}】，请联系一束光客服确认已开通后再试。`;
           err.classList.add('show');
         }
       } catch(e) {
@@ -223,12 +282,74 @@
     });
   }
 
+  function showSetPasswordModal(user, onDone){
+    injectStyles();
+    if (!user || !user.phone || document.getElementById('psySetPwOverlay')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'psySetPwOverlay';
+    overlay.className = 'auth-overlay';
+    overlay.innerHTML = `
+      <div class="auth-card">
+        <h2>🔐 设置账号登录密码</h2>
+        <p class="auth-sub">欢迎回来，<strong>${user.name}</strong>（${maskPhone(user.phone)}）！<br>系统已升级密码保护，请设置登录密码（原刷题进度与错题本完整保留）。</p>
+        <div class="auth-err" id="spErr"></div>
+        <form id="spForm">
+          <div class="auth-field">
+            <label>设置新密码 *（至少 6 位）</label>
+            <div class="pw-wrap">
+              <input id="spPass1" type="password" minlength="6" maxlength="64" placeholder="请输入 6 位以上登录密码" autocomplete="new-password" required>
+              <button type="button" class="pw-toggle" data-target="spPass1" title="显示/隐藏密码">👁</button>
+            </div>
+          </div>
+          <div class="auth-field">
+            <label>确认新密码 *</label>
+            <div class="pw-wrap">
+              <input id="spPass2" type="password" minlength="6" maxlength="64" placeholder="请再次输入密码确认" autocomplete="new-password" required>
+              <button type="button" class="pw-toggle" data-target="spPass2" title="显示/隐藏密码">👁</button>
+            </div>
+          </div>
+          <button type="submit" class="auth-btn" id="spSubmitBtn">保存密码并继续刷题</button>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    overlay.querySelectorAll('.pw-toggle').forEach(b => {
+      b.addEventListener('click', () => {
+        const inp = overlay.querySelector('#' + b.dataset.target);
+        if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+    });
+    overlay.querySelector('#spForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = overlay.querySelector('#spErr');
+      const btn = overlay.querySelector('#spSubmitBtn');
+      const p1 = overlay.querySelector('#spPass1').value;
+      const p2 = overlay.querySelector('#spPass2').value;
+      err.classList.remove('show');
+      if (p1.length < 6) { err.textContent = '密码长度至少 6 位'; err.classList.add('show'); return; }
+      if (p1 !== p2) { err.textContent = '两次输入的密码不一致，请重新核对'; err.classList.add('show'); return; }
+      btn.disabled = true; btn.textContent = '正在保存…';
+      try {
+        const res = await callRpc('set_initial_password', { p_phone: user.phone, p_password: p1 });
+        if (!res || !res.ok) throw new Error((res && res.message) || '设置失败，请重试');
+        setUser(res.user);
+        overlay.remove();
+        if (typeof onDone === 'function') onDone(res.user);
+      } catch(ex) {
+        err.textContent = ex.message || '网络异常，请稍后重试';
+        err.classList.add('show');
+      } finally {
+        btn.disabled = false; btn.textContent = '保存密码并继续刷题';
+      }
+    });
+  }
+
   function showAuthModal(defaultLevel, onSuccess){
     injectStyles();
     const existing = document.getElementById('psyAuthOverlay');
     if (existing) existing.remove();
 
-    let mode = 'reg';
+    let mode = 'login';
     let selectedGender = '';
     let selectedLevel = (defaultLevel === '三级' ? '三级' : '四级');
 
@@ -237,15 +358,16 @@
     overlay.className = 'auth-overlay';
     overlay.innerHTML = `
       <div class="auth-card">
-        <h2>🎓 一束光 · 心理咨询师冲刺题库</h2>
-        <p class="auth-sub">注册登录后开启三行秒杀卡，手机/电脑进度与刷题遍数云端同步</p>
-        <div class="auth-tabs">
-          <button type="button" class="auth-tab active" data-mode="reg">首次注册</button>
-          <button type="button" class="auth-tab" data-mode="login">已注册快捷登录</button>
+        <h2>🎓 一束光 · 心理咨询师备考题库</h2>
+        <p class="auth-sub">注册登录后开启三行秒杀卡，手机/电脑刷题遍数与错题本云端同步</p>
+        <div class="auth-tabs" id="authTabs">
+          <button type="button" class="auth-tab active" data-mode="login">账号密码登录</button>
+          <button type="button" class="auth-tab" data-mode="reg">首次注册</button>
         </div>
+        <div class="auth-info" id="authInfo"></div>
         <div class="auth-err" id="authErr"></div>
         <form id="authForm">
-          <div id="regOnlyFields">
+          <div id="regOnlyFields" style="display:none;">
             <div class="auth-field">
               <label>姓名 *</label>
               <input id="inpName" type="text" placeholder="请输入你的姓名" maxlength="20" autocomplete="name">
@@ -273,23 +395,79 @@
           </div>
           <div class="auth-field">
             <label>手机号码 *</label>
-            <input id="inpPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="请输入11位手机号" autocomplete="tel" required>
+            <input id="inpPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="请输入11位手机号" autocomplete="username" required>
           </div>
-          <button type="submit" class="auth-btn" id="authSubmitBtn">立即注册并开始刷题</button>
+          <div class="auth-field">
+            <label id="pwLabel">登录密码 *</label>
+            <div class="pw-wrap">
+              <input id="inpPass" type="password" maxlength="64" placeholder="请输入登录密码" autocomplete="current-password">
+              <button type="button" class="pw-toggle" data-target="inpPass" title="显示/隐藏密码">👁</button>
+            </div>
+          </div>
+          <div class="auth-field" id="pwConfirmWrap" style="display:none;">
+            <label>确认密码 *</label>
+            <div class="pw-wrap">
+              <input id="inpPass2" type="password" maxlength="64" placeholder="请再次输入密码确认" autocomplete="new-password">
+              <button type="button" class="pw-toggle" data-target="inpPass2" title="显示/隐藏密码">👁</button>
+            </div>
+          </div>
+          <button type="submit" class="auth-btn" id="authSubmitBtn">立即登录</button>
         </form>
-        <div class="auth-note">☁️ 换手机/电脑用同手机号登录，已答题遍数与错题本自动同步！<br>🔒 如需同时开通三/四级题库，登录后可扫码联系客服开放。</div>
+        <div class="auth-note">☁️ 换手机/电脑用同手机号和密码登录，已刷遍数与错题本自动同步！<br>🔑 老学员首次输入手机号登录可补设密码，原进度完整保留；忘记密码请联系客服重置。</div>
       </div>
     `;
     document.body.appendChild(overlay);
 
     const errEl = overlay.querySelector('#authErr');
+    const infoEl = overlay.querySelector('#authInfo');
     const regFields = overlay.querySelector('#regOnlyFields');
+    const pwConfirmWrap = overlay.querySelector('#pwConfirmWrap');
+    const pwLabel = overlay.querySelector('#pwLabel');
+    const inpPass = overlay.querySelector('#inpPass');
+    const inpPass2 = overlay.querySelector('#inpPass2');
     const btn = overlay.querySelector('#authSubmitBtn');
+
     function setErr(msg){
       if (!msg) { errEl.classList.remove('show'); errEl.textContent = ''; }
       else { errEl.textContent = msg; errEl.classList.add('show'); }
     }
+    function setInfo(msg){
+      if (!msg) { infoEl.classList.remove('show'); infoEl.textContent = ''; }
+      else { infoEl.textContent = msg; infoEl.classList.add('show'); }
+    }
+    function switchAuthMode(nextMode){
+      mode = nextMode;
+      overlay.querySelectorAll('.auth-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === nextMode));
+      regFields.style.display = nextMode === 'reg' ? 'block' : 'none';
+      pwConfirmWrap.style.display = (nextMode === 'reg' || nextMode === 'setpw') ? 'block' : 'none';
+      if (nextMode === 'reg') {
+        pwLabel.textContent = '设置登录密码 *（至少 6 位）';
+        inpPass.placeholder = '请设置 6 位以上登录密码';
+        inpPass.autocomplete = 'new-password';
+        btn.textContent = '立即注册并开始刷题';
+        setInfo('');
+      } else if (nextMode === 'setpw') {
+        pwLabel.textContent = '设置登录密码 *（至少 6 位）';
+        inpPass.placeholder = '请为老账号设置 6 位以上密码';
+        inpPass.autocomplete = 'new-password';
+        inpPass.value = ''; inpPass2.value = '';
+        btn.textContent = '保存密码并立即登录';
+      } else {
+        pwLabel.textContent = '登录密码 *';
+        inpPass.placeholder = '请输入登录密码（老学员未设密码可直接点登录）';
+        inpPass.autocomplete = 'current-password';
+        btn.textContent = '立即登录';
+        setInfo('');
+      }
+      setErr('');
+    }
 
+    overlay.querySelectorAll('.pw-toggle').forEach(b => {
+      b.addEventListener('click', () => {
+        const inp = overlay.querySelector('#' + b.dataset.target);
+        if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+    });
     overlay.querySelectorAll('#genderGroup .radio-opt').forEach(lbl => {
       lbl.addEventListener('click', () => {
         selectedGender = lbl.querySelector('input').value;
@@ -303,20 +481,22 @@
       });
     });
     overlay.querySelectorAll('.auth-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        mode = tab.dataset.mode;
-        overlay.querySelectorAll('.auth-tab').forEach(t => t.classList.toggle('active', t === tab));
-        regFields.style.display = mode === 'reg' ? 'block' : 'none';
-        btn.textContent = mode === 'reg' ? '立即注册并开始刷题' : '手机号一键登录';
-        setErr('');
-      });
+      tab.addEventListener('click', () => switchAuthMode(tab.dataset.mode));
     });
 
     overlay.querySelector('#authForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       setErr('');
       const phone = overlay.querySelector('#inpPhone').value.trim();
+      const pass = inpPass.value;
+      const pass2 = inpPass2.value;
       if (!/^1[3-9]\d{9}$/.test(phone)) { setErr('请输入正确的 11 位中国大陆手机号'); return; }
+
+      if (mode === 'reg' || mode === 'setpw') {
+        if (!pass || pass.length < 6) { setErr('请设置至少 6 位登录密码'); return; }
+        if (pass !== pass2) { setErr('两次输入的密码不一致，请重新核对'); return; }
+      }
+
       btn.disabled = true;
       const oldTxt = btn.textContent;
       btn.textContent = '正在验证中…';
@@ -328,11 +508,18 @@
           if (!name) throw new Error('请填写姓名');
           if (!selectedGender) throw new Error('请选择性别（男 / 女）');
           if (!age || age < 10 || age > 100) throw new Error('请填写有效年龄（10-100）');
-          res = await callRpc('register_or_login_user', {
-            p_name: name, p_phone: phone, p_age: age, p_gender: selectedGender, p_level: selectedLevel
+          res = await callRpc('register_user_v2', {
+            p_name: name, p_phone: phone, p_age: age, p_gender: selectedGender, p_level: selectedLevel, p_password: pass
           });
+        } else if (mode === 'setpw') {
+          res = await callRpc('set_initial_password', { p_phone: phone, p_password: pass });
         } else {
-          res = await callRpc('quick_login_by_phone', { p_phone: phone });
+          res = await callRpc('login_user_with_password', { p_phone: phone, p_password: pass });
+          if (res && res.need_set_password) {
+            switchAuthMode('setpw');
+            setInfo(`👋 欢迎回来，${res.user_name || ''}！系统已升级密码保护，请设置一个 6 位以上登录密码，原刷题进度与错题本完整保留。`);
+            return;
+          }
         }
         if (!res || !res.ok) throw new Error((res && res.message) || '验证失败，请重试');
         setUser(res.user);
@@ -342,7 +529,8 @@
         setErr(err.message || '网络请求失败，请稍后重试');
       } finally {
         btn.disabled = false;
-        btn.textContent = oldTxt;
+        if (mode === 'setpw') btn.textContent = '保存密码并立即登录';
+        else btn.textContent = oldTxt;
       }
     });
   }
@@ -371,7 +559,7 @@
 
   window.PsyAuth = {
     getUser, setUser, logout, maskPhone, hasAccess, homeHrefFor,
-    showAuthModal, showKefuModal, mountUserChip, pullProgress, pushProgress,
+    showAuthModal, showSetPasswordModal, showKefuModal, mountUserChip, pullProgress, pushProgress,
     requireLevelPage(pageLevel, onAllowed){
       const proceed = (u) => {
         if (!hasAccess(u, pageLevel)) {

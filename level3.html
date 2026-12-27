@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>三级心理咨询师 · 12-26 冲刺刷题与错题速记神器</title>
+<title>三级心理咨询师 · 日常备考刷题与错题速记系统</title>
 <style>
 :root {
   --bg: #f5f7fb; --card: #ffffff; --text: #1e293b; --muted: #64748b;
@@ -25,6 +25,13 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
 .pill.amber { background:rgba(251,191,36,.24); border-color:rgba(253,230,138,.45); cursor:pointer; }
 .pill.red { background:rgba(239,68,68,.28); border-color:rgba(254,202,202,.45); cursor:pointer; }
 .pill.green { background:rgba(34,197,94,.26); border-color:rgba(187,247,208,.45); }
+.pill.round { background:rgba(250,204,21,.28); border-color:rgba(254,240,138,.6); cursor:pointer; }
+.round-done-bar {
+  display:none; margin-top:10px; padding:11px 14px; border-radius:11px;
+  background:linear-gradient(135deg,#ecfdf5 0%,#eff6ff 100%); border:1.5px solid #86efac;
+  align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:13.5px; color:#14532d;
+}
+.round-done-bar.show { display:flex; }
 .nav-wrap { background:#fff; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:50; box-shadow:0 2px 10px rgba(15,23,42,.06); }
 .nav-tabs { max-width:1120px; margin:0 auto; display:flex; gap:6px; padding:8px 14px; overflow-x:auto; align-items:center; }
 .sticky-wrong-strip {
@@ -140,13 +147,13 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
 <div class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <h1>🎯 三级心理咨询师 · 12-26 冲刺刷题神器</h1>
-      <div class="sub">全库 920 题三行秒杀卡 · ☁️ 手机/电脑进度与刷题遍数云端同步</div>
+      <h1>🎯 三级心理咨询师 · 日常备考刷题系统</h1>
+      <div class="sub">全库 920 题三行秒杀卡 · 🔁 多遍循环刷题 · ☁️ 手机/电脑进度云端同步</div>
     </div>
     <div class="stats-pills">
-      <span class="pill" id="countdownPill">⏳ 距 12-26 考试计算中…</span>
-      <span class="pill blue" id="answeredPill">✏️ 已答 0</span>
-      <span class="pill amber" id="unansweredPill" onclick="goContinueUnanswered()" title="点击直接回到未答题继续刷">📌 未答 920</span>
+      <span class="pill round" id="roundPill" onclick="startNextStudyRound()" title="点击可开启新一遍从头重刷">🔁 已刷 0 遍 · 第 1 遍</span>
+      <span class="pill blue" id="answeredPill">✏️ 本遍已答 0</span>
+      <span class="pill amber" id="unansweredPill" onclick="goContinueUnanswered()" title="点击直接回到本遍未答题继续刷">📌 本遍未答 920</span>
       <span class="pill green" id="masteredPill">✅ 已掌握 0</span>
       <span class="pill red" id="wrongPill" onclick="switchTab('wrong')" title="点击进入专属错题本">🔴 错题 0</span>
     </div>
@@ -185,8 +192,8 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
         <select id="fMod"><option value="ALL">全部 13 个模块（920题）</option></select>
         <select id="fPaper">
           <option value="ALL">全部 4 套试卷（920题）</option>
-          <option value="THEORY">📖 全部理论（综合A+B · 500题 · 上午考）</option>
-          <option value="PRACTICE">💼 全部实务（实务A+B · 420题 · 下午考）</option>
+          <option value="THEORY">📖 全部理论（综合A+B · 500题）</option>
+          <option value="PRACTICE">💼 全部实务（实务A+B · 420题）</option>
           <option value="三级综合A">三级心理学综合 A</option>
           <option value="三级综合B">三级心理学综合 B</option>
           <option value="三级实务A">三级咨询实务 A</option>
@@ -201,8 +208,8 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
         </select>
         <select id="fStatus">
           <option value="ALL">全部状态</option>
-          <option value="UNANSWERED">📌 未答题（接续上次）</option>
-          <option value="ANSWERED">📝 已答题（含遍数）</option>
+          <option value="UNANSWERED">📌 本遍未答（接续上次）</option>
+          <option value="ANSWERED">📝 本遍已答</option>
           <option value="WRONG">🔴 没记住/易混</option>
           <option value="MASTERED">✅ 已掌握</option>
           <option value="SUSPECT">⚠️ 原答案疑有误</option>
@@ -220,6 +227,7 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
         </div>
       </div>
       <div class="progress-bar-outer"><div class="progress-bar-inner" id="totalProgBar" style="width:0%"></div></div>
+      <div class="round-done-bar" id="roundDoneBar"></div>
       <div class="wrong-round-bar" id="wrongRoundBar">
         <div id="wrongRoundText">🔥 错题滚动清零模式：答对 1 次自动移出错题本，答错继续留到下一轮！</div>
       </div>
@@ -316,8 +324,9 @@ body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Mic
   <div id="panel-plan" class="panel">
     <div class="controls-card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <strong>📊 13 大模块实时进度（云端自动同步 · 点击卡片直达刷题）</strong>
+        <strong>📊 13 大模块实时进度 <span id="planRoundSummary" style="color:var(--primary);font-size:13.5px;margin-left:6px;"></span></strong>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="btnPlanNextRound" onclick="startNextStudyRound()">🚀 开启新一遍重刷</button>
           <button class="btn btn-danger btn-sm" onclick="resetProgress()">🗑️ 重置全部记录</button>
         </div>
       </div>
@@ -341,26 +350,44 @@ function getStorageKey() {
   return 'psy_l3_sprint_20261226_' + (u ? u.phone : 'guest');
 }
 
-let state = { wrong:{}, mastered:{}, attempts:{}, lastAt:{} };
+let state = { wrong:{}, mastered:{}, attempts:{}, lastAt:{}, roundNum:1, completedRounds:0, roundAnswered:{} };
 let currentTab = 'quiz', singleMode = false, page = 1, singleIdx = 0, shuffledOrder = null, allExpanded = false;
 let sessionPicked = {}, sessionSubmitted = {}, sessionPinned = {}, wrongPinned = {}, wrongClearedInRound = {};
 let wrongRoundNum = 1;
 const PAGE_SIZE = 20;
 
+function normalizeState(o) {
+  const base = o && typeof o === 'object' ? o : {};
+  const wrong = base.wrong && typeof base.wrong === 'object' ? { ...base.wrong } : {};
+  const mastered = base.mastered && typeof base.mastered === 'object' ? { ...base.mastered } : {};
+  const attempts = base.attempts && typeof base.attempts === 'object' ? { ...base.attempts } : {};
+  const lastAt = base.lastAt && typeof base.lastAt === 'object' ? { ...base.lastAt } : {};
+  const roundNum = Math.max(1, Number(base.roundNum || 1));
+  let completedRounds = Math.max(0, Number(base.completedRounds || 0));
+  let roundAnswered;
+  if (base.roundAnswered && typeof base.roundAnswered === 'object') {
+    roundAnswered = { ...base.roundAnswered };
+  } else {
+    roundAnswered = {};
+    new Set([...Object.keys(attempts), ...Object.keys(mastered), ...Object.keys(wrong)]).forEach(id => {
+      if (Number(attempts[id] || 0) > 0 || mastered[id] || wrong[id]) {
+        roundAnswered[id] = Number(lastAt[id] || mastered[id] || wrong[id] || Date.now());
+      }
+    });
+  }
+  const curAnsCnt = QUESTIONS.filter(q => !!roundAnswered[q.id]).length;
+  if (curAnsCnt >= QUESTIONS.length && completedRounds < roundNum) {
+    completedRounds = roundNum;
+  }
+  return { wrong, mastered, attempts, lastAt, roundNum, completedRounds, roundAnswered };
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(getStorageKey());
-    if (raw) {
-      const o = JSON.parse(raw);
-      return {
-        wrong: o.wrong || {},
-        mastered: o.mastered || {},
-        attempts: o.attempts || {},
-        lastAt: o.lastAt || {}
-      };
-    }
+    if (raw) return normalizeState(JSON.parse(raw));
   } catch(e) {}
-  return { wrong:{}, mastered:{}, attempts:{}, lastAt:{} };
+  return normalizeState(null);
 }
 
 function saveState(syncNow = false) {
@@ -374,18 +401,10 @@ function showToast(msg) {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(window._tt);
-  window._tt = setTimeout(() => t.classList.remove('show'), 1800);
+  window._tt = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
 function init() {
-  // Pure Beijing (UTC+8) calendar-day countdown to 2026-12-26
-  const bjNow = new Date(Date.now() + 8 * 3600 * 1000);
-  const todayUtc = Date.UTC(bjNow.getUTCFullYear(), bjNow.getUTCMonth(), bjNow.getUTCDate());
-  const examUtc = Date.UTC(2026, 11, 26);
-  const diffDays = Math.round((examUtc - todayUtc) / 86400000);
-  document.getElementById('countdownPill').textContent =
-    diffDays > 0 ? `⏳ 距 12-26 考试还有 ${diffDays} 天` : (diffDays === 0 ? '🔥 今天就是 12-26 考试日，加油！' : '🎯 12-26 冲刺题库');
-
   const fMod = document.getElementById('fMod');
   MOD_ORDER.forEach(m => {
     const c = QUESTIONS.filter(q => q.module === m).length;
@@ -485,8 +504,62 @@ function goContinueUnanswered(subjOverride) {
   render();
   const finalRem = QUESTIONS.filter(q => !isAnswered(q.id) && (targetSubj === 'ALL' || getSubject(q) === targetSubj)).length;
   const scopeLabel = targetSubj === 'THEORY' ? '【理论】' : (targetSubj === 'PRACTICE' ? '【实务】' : '');
-  if (remAll === 0) showToast('🎉 太棒了！全部题目都已刷完！');
-  else showToast(`📌 已回到${scopeLabel}未答题（还剩 ${finalRem} 题），接续上次继续刷！`);
+  if (remAll === 0) showToast(`🎉 第 ${state.roundNum} 遍全部题目已刷完！可点击开启第 ${state.roundNum + 1} 遍从头重刷`);
+  else showToast(`📌 已回到第 ${state.roundNum} 遍${scopeLabel}未答题（还剩 ${finalRem} 题），接续上次继续刷！`);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function markCurrentRoundAnswered(qid) {
+  if (!state.roundAnswered) state.roundAnswered = {};
+  state.roundAnswered[qid] = Date.now();
+  const curCnt = QUESTIONS.filter(q => !!state.roundAnswered[q.id]).length;
+  if (curCnt >= QUESTIONS.length && state.completedRounds < state.roundNum) {
+    state.completedRounds = state.roundNum;
+    return true;
+  }
+  return false;
+}
+
+function startNextStudyRound() {
+  const curAns = QUESTIONS.filter(q => isAnswered(q.id)).length;
+  const curWrong = Object.keys(state.wrong).length;
+  const nextR = state.roundNum + 1;
+  if (curAns < QUESTIONS.length) {
+    if (!confirm(`当前第 ${state.roundNum} 遍还有 ${QUESTIONS.length - curAns} 题未答，确定提前开启第 ${nextR} 遍从头重刷吗？\n（历史累计刷题遍数和错题本不会丢失）`)) return;
+  } else if (curWrong > 0) {
+    if (!confirm(`第 ${state.roundNum} 遍已刷完，但错题本里还有 ${curWrong} 题未清零。\n确定保留错题并直接开启第 ${nextR} 遍从头刷吗？`)) return;
+  } else {
+    if (!confirm(`🎉 恭喜已完整刷完第 ${state.roundNum} 遍并清零全部错题！\n确定立即开启第 ${nextR} 遍全库重刷（按第 1 遍流程从头开始）吗？`)) return;
+  }
+  if (curAns >= QUESTIONS.length && state.completedRounds < state.roundNum) {
+    state.completedRounds = state.roundNum;
+  }
+  state.roundNum = nextR;
+  state.roundAnswered = {};
+  state.mastered = {};
+  sessionPicked = {};
+  sessionSubmitted = {};
+  sessionPinned = {};
+  wrongPinned = {};
+  wrongClearedInRound = {};
+  shuffledOrder = null;
+  page = 1;
+  singleIdx = 0;
+
+  currentTab = 'quiz';
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'quiz'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-quiz').classList.add('active');
+  document.getElementById('wrongBanner').style.display = 'none';
+  document.getElementById('fMod').value = 'ALL';
+  document.getElementById('fPaper').value = 'ALL';
+  document.getElementById('fType').value = 'ALL';
+  document.getElementById('fStatus').value = 'UNANSWERED';
+  document.getElementById('fSearch').value = '';
+
+  saveState(true);
+  render();
+  showToast(`🚀 已开启第 ${state.roundNum} 遍全库重刷（0 / ${QUESTIONS.length}），按第 1 遍流程从头开始！`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -519,7 +592,7 @@ function setWrongSubject(subj) {
   sessionPicked = {}; sessionSubmitted = {};
   wrongRoundNum = 1;
   render();
-  const label = subj === 'THEORY' ? '📖 理论错题（综合A+B · 明天上午考）' : (subj === 'PRACTICE' ? '💼 实务错题（实务A+B · 明天下午考）' : '🔴 全部错题');
+  const label = subj === 'THEORY' ? '📖 理论错题（综合A+B）' : (subj === 'PRACTICE' ? '💼 实务错题（实务A+B）' : '🔴 全部错题');
   showToast(`已切换：${label}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -545,13 +618,13 @@ function switchTab(tab) {
       document.getElementById('fMod').value = 'ALL';
       document.getElementById('fType').value = 'ALL';
       document.getElementById('fSearch').value = '';
-      showToast('📖 已切到【理论刷题】（综合A+B 共500题 · 明天上午考）');
+      showToast('📖 已切到【理论刷题】（综合A+B 共500题）');
     } else if (tab === 'practice') {
       document.getElementById('fPaper').value = 'PRACTICE';
       document.getElementById('fMod').value = 'ALL';
       document.getElementById('fType').value = 'ALL';
       document.getElementById('fSearch').value = '';
-      showToast('💼 已切到【实务刷题】（实务A+B 共420题 · 明天下午考）');
+      showToast('💼 已切到【实务刷题】（实务A+B 共420题）');
     } else {
       document.getElementById('fPaper').value = 'ALL';
     }
@@ -578,7 +651,7 @@ function jumpToMod(mod) {
 }
 
 function isAnswered(qid) {
-  return Number(state.attempts[qid] || 0) > 0 || !!state.mastered[qid] || !!state.wrong[qid];
+  return !!(state.roundAnswered && state.roundAnswered[qid]);
 }
 
 function getAttemptCount(qid) {
@@ -629,16 +702,43 @@ function updateStatsUI() {
   const wCnt = Object.keys(state.wrong).length;
   const tTodo = QUESTIONS.filter(q => getSubject(q) === 'THEORY' && !isAnswered(q.id)).length;
   const pTodo = QUESTIONS.filter(q => getSubject(q) === 'PRACTICE' && !isAnswered(q.id)).length;
-  document.getElementById('answeredPill').textContent = `✏️ 已答 ${aCnt}`;
-  document.getElementById('unansweredPill').textContent = `📌 未答 ${uCnt}`;
+  const rp = document.getElementById('roundPill');
+  if (rp) {
+    rp.textContent = aCnt >= total
+      ? `🏆 已刷 ${state.completedRounds} 遍（点此开第 ${state.roundNum + 1} 遍）`
+      : `🔁 已刷 ${state.completedRounds} 遍 · 第 ${state.roundNum} 遍`;
+  }
+  document.getElementById('answeredPill').textContent = `✏️ 本遍已答 ${aCnt}`;
+  document.getElementById('unansweredPill').textContent = `📌 本遍未答 ${uCnt}`;
   document.getElementById('masteredPill').textContent = `✅ 已掌握 ${mCnt}`;
   document.getElementById('wrongPill').textContent = `🔴 错题 ${wCnt}`;
   document.getElementById('wrongTabCnt').textContent = wCnt;
   const tEl = document.getElementById('theoryTodoCnt');
   const pEl = document.getElementById('practiceTodoCnt');
-  if (tEl) tEl.textContent = tTodo > 0 ? `剩${tTodo}` : '已刷完';
-  if (pEl) pEl.textContent = pTodo > 0 ? `剩${pTodo}` : '已刷完';
+  if (tEl) tEl.textContent = tTodo > 0 ? `剩${tTodo}` : '本遍完';
+  if (pEl) pEl.textContent = pTodo > 0 ? `剩${pTodo}` : '本遍完';
   document.getElementById('totalProgBar').style.width = `${(aCnt / total * 100).toFixed(1)}%`;
+
+  const rdb = document.getElementById('roundDoneBar');
+  if (rdb) {
+    const finishedRound = aCnt >= total;
+    rdb.classList.toggle('show', finishedRound);
+    if (finishedRound) {
+      const nextR = state.roundNum + 1;
+      if (wCnt === 0) {
+        rdb.innerHTML = `
+          <div>🎉 <strong>恭喜！第 ${state.roundNum} 遍全部 ${total} 题已刷完，错题本也已清零！</strong>（累计已刷完 <strong>${state.completedRounds}</strong> 遍）</div>
+          <button class="btn btn-primary btn-sm" onclick="startNextStudyRound()">🚀 开启第 ${nextR} 遍从头重刷</button>`;
+      } else {
+        rdb.innerHTML = `
+          <div>✅ <strong>第 ${state.roundNum} 遍全部 ${total} 题已刷完</strong>（累计已刷 <strong>${state.completedRounds}</strong> 遍），错题本还有 <strong>${wCnt}</strong> 题待清零</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-danger btn-sm on" onclick="openWrongBook('ALL')">🔴 先清零错题 (${wCnt})</button>
+            <button class="btn btn-primary btn-sm" onclick="startNextStudyRound()">🚀 开启第 ${nextR} 遍从头重刷</button>
+          </div>`;
+      }
+    }
+  }
 }
 
 function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -690,10 +790,10 @@ function updateWrongRoundBar() {
   if (sb) {
     if (!active && scope === 'THEORY') {
       sb.style.display = 'inline'; sb.style.color = '#1d4ed8';
-      sb.textContent = '（📖 理论科目 · 综合A+B · 明天上午考）';
+      sb.textContent = '（📖 理论科目 · 综合A+B）';
     } else if (!active && scope === 'PRACTICE') {
       sb.style.display = 'inline'; sb.style.color = '#0f766e';
-      sb.textContent = '（💼 实务科目 · 实务A+B · 明天下午考）';
+      sb.textContent = '（💼 实务科目 · 实务A+B）';
     } else {
       sb.style.display = 'none';
     }
@@ -733,7 +833,7 @@ function updateWrongRoundBar() {
       : `🔥 <strong>第 ${wrongRoundNum} 轮</strong>：已消灭 <strong style="color:#16a34a">${cleared}</strong> ｜ 剩${scopeLabel} <strong>${rem}</strong> 题`;
   if (strip) document.getElementById('stickyWrongText').innerHTML = txtHtml;
   if (bar) document.getElementById('wrongRoundText').innerHTML =
-    `💡 <strong>错题滚动清零</strong>：答对 1 次自动移出并记入已掌握，答错留待下轮！考前建议：今晚先点上方「📖 理论错题（上午考）」清零，明天中午再刷「💼 实务错题（下午考）」。`;
+    `💡 <strong>错题滚动清零</strong>：答对 1 次自动移出并记入已掌握，答错留待下轮！可点上方「📖 理论错题」或「💼 实务错题」分科专项清零。`;
 }
 
 function render() {
@@ -748,33 +848,45 @@ function render() {
     const scope = getActiveSubjectScope();
     const remUnansAll = QUESTIONS.filter(q => !isAnswered(q.id)).length;
     const remUnansScope = QUESTIONS.filter(q => !isAnswered(q.id) && (scope === 'ALL' || getSubject(q) === scope)).length;
+    const nextR = state.roundNum + 1;
+    const nextRoundBtn = remUnansAll === 0
+      ? `<button class="btn btn-primary" onclick="startNextStudyRound()">🚀 开启第 ${nextR} 遍从头重刷</button>`
+      : '';
     let msg = '🎉 当前筛选条件下没有题目！可切换状态或模块继续刷题。';
     let extraBtns = '';
     if (isWrongMode()) {
       if (scope === 'THEORY' && wc.theory === 0) {
-        msg = '🎉 太棒了！<strong>理论错题已全部清零</strong>（剩余 0 题）！明天上午理论考试稳稳拿捏！';
+        msg = '🎉 太棒了！<strong>理论错题已全部清零</strong>（剩余 0 题）！';
         extraBtns = `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
           (wc.practice > 0 ? `<button class="btn btn-danger on" onclick="setWrongSubject('PRACTICE')">💼 去看实务错题（剩 ${wc.practice} 题）</button>` : '') +
-          (remUnansScope > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('THEORY')">⬅ 返回刷理论未答（剩 ${remUnansScope} 题）</button>` : (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('ALL')">⬅ 返回继续刷未答题（剩 ${remUnansAll} 题）</button>` : '')) +
+          (remUnansScope > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('THEORY')">⬅ 返回刷理论未答（剩 ${remUnansScope} 题）</button>` : (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('ALL')">⬅ 返回继续刷未答题（剩 ${remUnansAll} 题）</button>` : nextRoundBtn)) +
           `<button class="btn" onclick="switchTab('quiz')">📚 回到全部题库</button></div>`;
       } else if (scope === 'PRACTICE' && wc.practice === 0) {
-        msg = '🎉 太棒了！<strong>实务错题已全部清零</strong>（剩余 0 题）！明天下午实务考试稳稳拿捏！';
+        msg = '🎉 太棒了！<strong>实务错题已全部清零</strong>（剩余 0 题）！';
         extraBtns = `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
           (wc.theory > 0 ? `<button class="btn btn-danger on" onclick="setWrongSubject('THEORY')">📖 去看理论错题（剩 ${wc.theory} 题）</button>` : '') +
-          (remUnansScope > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('PRACTICE')">⬅ 返回刷实务未答（剩 ${remUnansScope} 题）</button>` : (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('ALL')">⬅ 返回继续刷未答题（剩 ${remUnansAll} 题）</button>` : '')) +
+          (remUnansScope > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('PRACTICE')">⬅ 返回刷实务未答（剩 ${remUnansScope} 题）</button>` : (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('ALL')">⬅ 返回继续刷未答题（剩 ${remUnansAll} 题）</button>` : nextRoundBtn)) +
           `<button class="btn" onclick="switchTab('quiz')">📚 回到全部题库</button></div>`;
       } else if (wc.all === 0) {
-        msg = '🎉 恭喜！专属错题本已全部清零（剩余 0 题）！明天 12-26 考场稳稳拿捏，一次考过！';
+        msg = remUnansAll === 0
+          ? `🎉 恭喜！第 ${state.roundNum} 遍全部题目已刷完，且专属错题本已全部清零！（已完整刷完 <strong>${state.completedRounds}</strong> 遍）`
+          : '🎉 恭喜！专属错题本已全部清零（剩余 0 题）！继续保持！';
         extraBtns = `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
-          (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('ALL')">⬅ 返回继续刷未答题（剩 ${remUnansAll} 题）</button>` : '') +
+          (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered('ALL')">⬅ 返回继续刷未答题（剩 ${remUnansAll} 题）</button>` : nextRoundBtn) +
           `<button class="btn" onclick="switchTab('quiz')">📚 回到全部题库</button></div>`;
       } else {
         msg = `当前筛选条件下没有错题（全库还有 ${wc.all} 道错题：理论 ${wc.theory} 道 / 实务 ${wc.practice} 道）。`;
         extraBtns = `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
           `<button class="btn btn-danger on" onclick="setWrongSubject('ALL')">🔴 查看全部错题（${wc.all} 题）</button>` +
-          (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered()">⬅ 返回继续刷未答题</button>` : '') +
+          (remUnansAll > 0 ? `<button class="btn btn-primary" onclick="goContinueUnanswered()">⬅ 返回继续刷未答题</button>` : nextRoundBtn) +
           `</div>`;
       }
+    } else if (document.getElementById('fStatus').value === 'UNANSWERED' && remUnansAll === 0) {
+      msg = `🎉 恭喜！第 ${state.roundNum} 遍全库 ${QUESTIONS.length} 题已全部刷完！（累计已刷 <strong>${state.completedRounds}</strong> 遍）`;
+      extraBtns = `<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">` +
+        (wc.all > 0 ? `<button class="btn btn-danger on" onclick="openWrongBook('ALL')">🔴 先清零错题（剩 ${wc.all} 题）</button>` : '') +
+        `<button class="btn btn-primary" onclick="startNextStudyRound()">🚀 开启第 ${nextR} 遍从头重刷</button>` +
+        `<button class="btn" onclick="switchTab('quiz')">📚 查看全部题库</button></div>`;
     }
     area.innerHTML = `<div class="empty-state">${msg}${extraBtns}</div>`;
     pager.innerHTML = '';
@@ -840,9 +952,12 @@ function renderCard(q, idxNum) {
   }
 
   const caseHtml = q.case_context ? `<details class="case-box" open><summary>📋 点击展开/收起【${q.paper} 案例原文】</summary><div style="margin-top:6px;">${esc(q.case_context)}</div></details>` : '';
-  const attTag = attCnt > 0
-    ? `<span class="tag done-cnt">📝 已答完 ${attCnt} 遍</span>`
-    : `<span class="tag todo-cnt">未作答</span>`;
+  const doneInRound = isAnswered(q.id);
+  const attTag = doneInRound
+    ? `<span class="tag done-cnt">✓ 本遍已答（累计 ${attCnt} 遍）</span>`
+    : (attCnt > 0
+        ? `<span class="tag todo-cnt">本遍未答 · 累计刷过 ${attCnt} 遍</span>`
+        : `<span class="tag todo-cnt">未作答</span>`);
   const clearedTag = wrongClearedInRound[q.id]
     ? `<span class="tag cleared-cnt">🎉 本题已移出错题本（下轮不再出现）</span>`
     : '';
@@ -923,9 +1038,10 @@ function checkAnswer(qid) {
   sessionSubmitted[qid] = true;
   sessionPinned[qid] = true;
 
-  // Always record brush count & sync to cloud!
+  // Always record brush count, current-round completion & sync to cloud!
   state.attempts[qid] = getAttemptCount(qid) + 1;
   state.lastAt[qid] = Date.now();
+  const justCompletedRound = markCurrentRoundAnswered(qid);
   const inWrong = isWrongMode();
 
   if (picked === expected) {
@@ -942,8 +1058,12 @@ function checkAnswer(qid) {
       const scLbl = scNow === 'THEORY' ? '理论错题' : (scNow === 'PRACTICE' ? '实务错题' : '错题');
       showToast(`🎉 答对了！已自动移出错题本（下轮不再出现，${scLbl}剩 ${remNow} 题）`);
     } else {
-      saveState();
-      showToast(`✅ 答对了！（本题已答完 ${state.attempts[qid]} 遍）`);
+      saveState(justCompletedRound);
+      if (justCompletedRound) {
+        showToast(`🎉 恭喜！第 ${state.roundNum} 遍全部 ${QUESTIONS.length} 题已刷完！累计已刷 ${state.completedRounds} 遍！`);
+      } else {
+        showToast(`✅ 答对了！（第 ${state.roundNum} 遍 · 本题累计 ${state.attempts[qid]} 遍）`);
+      }
     }
   } else if (inWrong) {
     // 错题本里仍答错：继续留在错题本进入下一轮
@@ -952,15 +1072,19 @@ function checkAnswer(qid) {
     delete wrongClearedInRound[qid];
     wrongPinned[qid] = true;
     saveState(true);
-    showToast(`❌ 本题仍错，继续留在错题本进入下一轮！（已答完 ${state.attempts[qid]} 遍）`);
+    showToast(`❌ 本题仍错，继续留在错题本进入下一轮！（累计 ${state.attempts[qid]} 遍）`);
   } else if (document.getElementById('chkAutoWrong').checked) {
     state.wrong[qid] = Date.now();
     delete state.mastered[qid];
-    saveState();
-    showToast(`❌ 答错了，已加错题本（本题已答完 ${state.attempts[qid]} 遍）`);
+    saveState(justCompletedRound);
+    if (justCompletedRound) {
+      showToast(`🎉 第 ${state.roundNum} 遍已全部刷完（本题已加错题本），清完错题可开第 ${state.roundNum + 1} 遍！`);
+    } else {
+      showToast(`❌ 答错了，已加错题本（本题累计 ${state.attempts[qid]} 遍）`);
+    }
   } else {
-    saveState();
-    showToast(`❌ 答错了，看下方三行秒杀卡！（已答完 ${state.attempts[qid]} 遍）`);
+    saveState(justCompletedRound);
+    showToast(`❌ 答错了，看下方三行秒杀卡！（本题累计 ${state.attempts[qid]} 遍）`);
   }
   render();
 }
@@ -977,6 +1101,7 @@ function toggleWrong(qid) {
     state.wrong[qid] = Date.now();
     delete state.mastered[qid];
     delete wrongClearedInRound[qid];
+    markCurrentRoundAnswered(qid);
     if (!state.attempts[qid]) state.attempts[qid] = 1;
     showToast('🔴 已加入错题本');
   }
@@ -993,6 +1118,7 @@ function toggleMastered(qid) {
       delete state.wrong[qid];
       if (isWrongMode()) { wrongPinned[qid] = true; wrongClearedInRound[qid] = true; }
     }
+    markCurrentRoundAnswered(qid);
     if (!state.attempts[qid]) state.attempts[qid] = 1;
     showToast('✅ 已标为掌握！');
   }
@@ -1000,9 +1126,13 @@ function toggleMastered(qid) {
 }
 
 function renderModGrid() {
+  const ps = document.getElementById('planRoundSummary');
+  if (ps) ps.textContent = `（已完整刷完 ${state.completedRounds} 遍 · 当前第 ${state.roundNum} 遍）`;
+  const btnPR = document.getElementById('btnPlanNextRound');
+  if (btnPR) btnPR.textContent = `🚀 开启第 ${state.roundNum + 1} 遍重刷`;
   const subjMeta = [
-    { key: 'THEORY', cls: 'theory', title: '📖 理论科目（心理学综合 A+B）', sub: '明天上午考' },
-    { key: 'PRACTICE', cls: 'practice', title: '💼 实务科目（咨询实务 A+B）', sub: '明天下午考' }
+    { key: 'THEORY', cls: 'theory', title: '📖 理论科目（心理学综合 A+B）', sub: '理论 · 500题' },
+    { key: 'PRACTICE', cls: 'practice', title: '💼 实务科目（咨询实务 A+B）', sub: '实务 · 420题' }
   ];
   const sg = document.getElementById('subjGrid');
   if (sg) {
@@ -1060,10 +1190,13 @@ function filterCheat() {
 }
 
 function resetProgress() {
-  if (!confirm('确定要清空本级别全部已答遍数、已掌握和错题记录吗？（云端同步记录也会一并清空）')) return;
-  state = { wrong:{}, mastered:{}, attempts:{}, lastAt:{} };
+  if (!confirm('确定要清空本级别全部刷题遍数、已掌握和错题记录吗？（云端同步记录也会一并清空）')) return;
+  state = { wrong:{}, mastered:{}, attempts:{}, lastAt:{}, roundNum:1, completedRounds:0, roundAnswered:{} };
   sessionPicked = {};
   sessionSubmitted = {};
+  sessionPinned = {};
+  wrongPinned = {};
+  wrongClearedInRound = {};
   saveState(true);
   renderModGrid();
   render();
@@ -1079,11 +1212,19 @@ PsyAuth.requireLevelPage(PAGE_LEVEL, async function(u) {
     return;
   }
   if (pulled && pulled.user) PsyAuth.mountUserChip(pulled.user, PAGE_LEVEL);
-  state = pulled.state || state;
+  const rawMerged = pulled.state || state;
+  const beforeJson = JSON.stringify(rawMerged);
+  state = normalizeState(rawMerged);
   try { localStorage.setItem(getStorageKey(), JSON.stringify(state)); } catch(e) {}
+  if (JSON.stringify(state) !== beforeJson) {
+    PsyAuth.pushProgress(CLOUD_LEVEL, state, true);
+  }
   updateStatsUI();
   render();
   if (currentTab === 'plan') renderModGrid();
+  if (pulled && pulled.user && pulled.user.has_password === false) {
+    PsyAuth.showSetPasswordModal(pulled.user);
+  }
 });
 </script>
 </body>
