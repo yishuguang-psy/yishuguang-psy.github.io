@@ -35,6 +35,10 @@
   function logout(){ localStorage.removeItem(USER_KEY); location.href = 'index.html'; }
   function maskPhone(p){ return String(p || '').replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2'); }
 
+  function isApproved(user){
+    return !!(user && user.is_approved !== false);
+  }
+
   function hasAccess(user, levelLabel){
     if (!user || !user.target_level) return false;
     if (user.target_level === '三四级') return true;
@@ -259,8 +263,13 @@
       try {
         const res = await callRpc('refresh_user_permission', { p_phone: user.phone });
         if (res && res.ok && res.target_level) {
-          const updated = { ...user, target_level: res.target_level, has_password: res.has_password };
+          const updated = { ...user, target_level: res.target_level, has_password: res.has_password, is_approved: res.is_approved };
           setUser(updated);
+          if (res.is_approved === false) {
+            overlay.remove();
+            showPendingApprovalModal(updated, () => location.reload());
+            return;
+          }
           if (hasAccess(updated, wantLevel)) {
             location.href = wantLevel === '三级' ? 'level3.html' : 'level4.html';
             return;
@@ -280,6 +289,81 @@
       if (blocking) location.href = homeHrefFor(user);
       else overlay.remove();
     });
+  }
+
+  function showPendingApprovalModal(user, onApproved){
+    injectStyles();
+    const old = document.getElementById('psyPendingOverlay');
+    if (old) old.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'psyPendingOverlay';
+    overlay.className = 'auth-overlay';
+    overlay.innerHTML = `
+      <div class="auth-card">
+        <h2>⏳ 账号已提交，等待审核开通</h2>
+        <p class="auth-sub">你好，<strong>${user ? user.name : ''}</strong>（${user ? user.phone : ''} · 报考【${user ? user.target_level : ''}】）！<br>为防止乱填手机号，新注册账号需审核或激活码解锁后方可刷题。</p>
+        <div class="qr-box">
+          <img src="qr-kefu.jpg" alt="一束光教育客服二维码">
+          <div class="qr-tip">👆 微信长按或扫码添加「一束光教育客服」<br>发送手机号 <strong>${user ? user.phone : ''}</strong> 核实，审核通过即可立即刷题！</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input id="pendCodeInp" type="text" maxlength="20" placeholder="已有激活码？输入立即秒开通" style="flex:1;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:14px;text-transform:uppercase;outline:none;">
+          <button type="button" id="btnRedeemCode" style="border:none;background:#16a34a;color:#fff;padding:0 14px;border-radius:10px;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap;">立即激活</button>
+        </div>
+        <div class="auth-err" id="pendErr"></div>
+        <button type="button" class="auth-btn" id="btnRefreshApprove">🔄 客服已帮我通过，立即刷新进入</button>
+        <button type="button" class="auth-btn secondary" id="btnPendLogout">退出 / 切换其他账号</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const err = overlay.querySelector('#pendErr');
+    const showErr = (m) => { err.textContent = m; err.classList.add('show'); };
+
+    overlay.querySelector('#btnRedeemCode').addEventListener('click', async () => {
+      const code = overlay.querySelector('#pendCodeInp').value.trim();
+      const btn = overlay.querySelector('#btnRedeemCode');
+      err.classList.remove('show');
+      if (!code) { showErr('请先输入激活码（或联系客服审核）'); return; }
+      btn.disabled = true; btn.textContent = '验证中…';
+      try {
+        const res = await callRpc('redeem_invite_code', { p_phone: user.phone, p_code: code });
+        if (!res || !res.ok) throw new Error((res && res.message) || '激活失败');
+        setUser(res.user);
+        overlay.remove();
+        if (typeof onApproved === 'function') onApproved(res.user);
+        else location.href = homeHrefFor(res.user);
+      } catch(e) {
+        showErr(e.message || '激活失败，请稍后重试');
+      } finally {
+        btn.disabled = false; btn.textContent = '立即激活';
+      }
+    });
+
+    overlay.querySelector('#btnRefreshApprove').addEventListener('click', async () => {
+      const btn = overlay.querySelector('#btnRefreshApprove');
+      err.classList.remove('show');
+      btn.disabled = true; btn.textContent = '正在核验最新状态…';
+      try {
+        const res = await callRpc('refresh_user_permission', { p_phone: user.phone });
+        if (!res || !res.ok) throw new Error((res && res.message) || '查询失败');
+        const updated = { ...user, target_level: res.target_level, has_password: res.has_password, is_approved: res.is_approved };
+        setUser(updated);
+        if (updated.is_approved) {
+          overlay.remove();
+          if (typeof onApproved === 'function') onApproved(updated);
+          else location.href = homeHrefFor(updated);
+          return;
+        }
+        showErr('当前仍在审核中，请加一束光客服微信发送手机号确认已通过后再试。');
+      } catch(e) {
+        showErr(e.message || '网络异常，请稍后重试');
+      } finally {
+        btn.disabled = false; btn.textContent = '🔄 客服已帮我通过，立即刷新进入';
+      }
+    });
+
+    overlay.querySelector('#btnPendLogout').addEventListener('click', logout);
   }
 
   function showSetPasswordModal(user, onDone){
@@ -411,9 +495,13 @@
               <button type="button" class="pw-toggle" data-target="inpPass2" title="显示/隐藏密码">👁</button>
             </div>
           </div>
+          <div class="auth-field" id="inviteCodeWrap" style="display:none;">
+            <label>激活码（选填 · 有码免审核秒开通）</label>
+            <input id="inpInviteCode" type="text" maxlength="20" placeholder="如 YSG-XXXXXX（没有请留空，提交后加客服审核）" style="text-transform:uppercase;">
+          </div>
           <button type="submit" class="auth-btn" id="authSubmitBtn">立即登录</button>
         </form>
-        <div class="auth-note">☁️ 换手机/电脑用同手机号和密码登录，已刷遍数与错题本自动同步！<br>🔑 老学员首次输入手机号登录可补设密码，原进度完整保留；忘记密码请联系客服重置。</div>
+        <div class="auth-note">☁️ 换手机/电脑用同手机号和密码登录，已刷遍数与错题本自动同步！<br>🔒 新学员填激活码可秒开通；无激活码提交后加客服微信核验即可通过。</div>
       </div>
     `;
     document.body.appendChild(overlay);
@@ -422,9 +510,11 @@
     const infoEl = overlay.querySelector('#authInfo');
     const regFields = overlay.querySelector('#regOnlyFields');
     const pwConfirmWrap = overlay.querySelector('#pwConfirmWrap');
+    const inviteCodeWrap = overlay.querySelector('#inviteCodeWrap');
     const pwLabel = overlay.querySelector('#pwLabel');
     const inpPass = overlay.querySelector('#inpPass');
     const inpPass2 = overlay.querySelector('#inpPass2');
+    const inpInvite = overlay.querySelector('#inpInviteCode');
     const btn = overlay.querySelector('#authSubmitBtn');
 
     function setErr(msg){
@@ -440,6 +530,7 @@
       overlay.querySelectorAll('.auth-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === nextMode));
       regFields.style.display = nextMode === 'reg' ? 'block' : 'none';
       pwConfirmWrap.style.display = (nextMode === 'reg' || nextMode === 'setpw') ? 'block' : 'none';
+      inviteCodeWrap.style.display = nextMode === 'reg' ? 'block' : 'none';
       if (nextMode === 'reg') {
         pwLabel.textContent = '设置登录密码 *（至少 6 位）';
         inpPass.placeholder = '请设置 6 位以上登录密码';
@@ -509,7 +600,8 @@
           if (!selectedGender) throw new Error('请选择性别（男 / 女）');
           if (!age || age < 10 || age > 100) throw new Error('请填写有效年龄（10-100）');
           res = await callRpc('register_user_v2', {
-            p_name: name, p_phone: phone, p_age: age, p_gender: selectedGender, p_level: selectedLevel, p_password: pass
+            p_name: name, p_phone: phone, p_age: age, p_gender: selectedGender, p_level: selectedLevel, p_password: pass,
+            p_invite_code: inpInvite ? inpInvite.value.trim() : ''
           });
         } else if (mode === 'setpw') {
           res = await callRpc('set_initial_password', { p_phone: phone, p_password: pass });
@@ -558,13 +650,22 @@
   }
 
   window.PsyAuth = {
-    getUser, setUser, logout, maskPhone, hasAccess, homeHrefFor,
-    showAuthModal, showSetPasswordModal, showKefuModal, mountUserChip, pullProgress, pushProgress,
+    getUser, setUser, logout, maskPhone, isApproved, hasAccess, homeHrefFor,
+    showAuthModal, showSetPasswordModal, showPendingApprovalModal, showKefuModal, mountUserChip, pullProgress, pushProgress,
     requireLevelPage(pageLevel, onAllowed){
       const proceed = (u) => {
+        if (!isApproved(u)) {
+          mountUserChip(u, pageLevel);
+          showPendingApprovalModal(u, (approvedUser) => {
+            if (!hasAccess(approvedUser, pageLevel)) {
+              location.href = homeHrefFor(approvedUser);
+              return;
+            }
+            proceed(approvedUser);
+          });
+          return;
+        }
         if (!hasAccess(u, pageLevel)) {
-          // If newly logged in user chose the other level, redirect smoothly to their level when coming from login;
-          // if already logged in and explicitly visiting forbidden level, show kefu QR modal!
           mountUserChip(u, pageLevel);
           showKefuModal(pageLevel, u, true);
           return;
@@ -577,6 +678,10 @@
         proceed(u);
       } else {
         showAuthModal(pageLevel, (loggedUser) => {
+          if (!isApproved(loggedUser)) {
+            proceed(loggedUser);
+            return;
+          }
           if (!hasAccess(loggedUser, pageLevel)) {
             location.href = homeHrefFor(loggedUser);
             return;

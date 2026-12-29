@@ -70,8 +70,21 @@
     });
   }
   const cur = PsyAuth.getUser();
-  if (cur) renderPortal(cur);
-  else PsyAuth.showAuthModal('四级', (u) => { location.href = PsyAuth.homeHrefFor(u); });
+  if (cur) {
+    renderPortal(cur);
+    if (!PsyAuth.isApproved(cur)) {
+      PsyAuth.showPendingApprovalModal(cur, (u2) => { location.href = PsyAuth.homeHrefFor(u2); });
+    }
+  } else {
+    PsyAuth.showAuthModal('四级', (u) => {
+      if (!PsyAuth.isApproved(u)) {
+        renderPortal(u);
+        PsyAuth.showPendingApprovalModal(u, (u2) => { location.href = PsyAuth.homeHrefFor(u2); });
+      } else {
+        location.href = PsyAuth.homeHrefFor(u);
+      }
+    });
+  }
 </script>
 </body>
 </html>

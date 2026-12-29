@@ -1272,6 +1272,10 @@ PsyAuth.requireLevelPage(PAGE_LEVEL, async function(u) {
   state = loadState();
   init();
   const pulled = await PsyAuth.pullProgress(CLOUD_LEVEL, state);
+  if (pulled && pulled.user && pulled.user.is_approved === false) {
+    PsyAuth.showPendingApprovalModal(pulled.user, () => location.reload());
+    return;
+  }
   if (pulled && pulled.user && !PsyAuth.hasAccess(pulled.user, PAGE_LEVEL)) {
     PsyAuth.showKefuModal(PAGE_LEVEL, pulled.user, true);
     return;
